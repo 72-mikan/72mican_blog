@@ -37,7 +37,7 @@
 - 内容: `internal/hmacsig`（署名の計算）、`internal/middleware/hmac.go`（検証、新旧 2 つのシークレット、タイムスタンプの期限）、`backend/testdata/hmac_vectors.json`（テストベクタ）
 - 完了条件: 正しい署名・誤った署名・期限切れ・旧シークレットのテストが通る。署名なしは 401
 
-### [ ] T04 Markdown の変換とサニタイズ
+### [x] T04 Markdown の変換とサニタイズ
 - 依存: T01
 - 参照: `設計/04` §3、`設計/07` §3（goldmark・chroma・bluemonday）
 - 内容: `internal/markdown`（Markdown → HTML、コードの色付けは CSS クラス、サニタイズ）

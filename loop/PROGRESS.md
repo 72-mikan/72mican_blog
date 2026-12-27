@@ -20,6 +20,16 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-28 00:25 T04 Markdown の変換とサニタイズ（[x] 完了）
+- やったこと: `internal/markdown`（goldmark + GFM → 見出しの id → chroma の色付け（class で出力）→ 外部リンクの rel → bluemonday）、`Excerpt`（Markdown の記号を除いた本文の先頭 120 文字。概要が空のときに使う）。
+- 確認: GFM（表・取り消し線・タスクリスト・自動リンク）、コードの色付けが class で出る、見出しの id（日本語・重複・記号だけ）、外部リンク／アフィリエイト／内部リンク／mailto の rel、画像。`<script>`・`onerror`・`onclick`・`javascript:`（大文字・文字参照）・`data:`・`vbscript:`・iframe・style・svg・form・HTML コメントが残らないこと。100,000 文字の上限。
+- 判断したこと:
+  - 見出しの id は `h-` で始める（ページの他の要素の id とぶつからないように）。日本語はそのまま残す。
+  - 言語の指定がないコードブロックは色付けしない（推測しない）。
+  - アフィリエイトのドメインは `Options.SponsoredDomains` で渡す（サブドメインも対象）。環境変数との接続は記事の保存処理（T08）で行う。
+  - タスクリストのチェックボックスは表示用として `input type=checkbox disabled` だけ許可した。
+- 次回への申し送り: コードの色付けの CSS は Next.js 側（T12 の `PostBody`）で用意する（chroma の class 名を使う）。
+
 ### 2026-12-28 00:05 T03 HMAC 署名の検証（[x] 完了）
 - やったこと: `internal/hmacsig`（署名対象の組み立て・署名・定数時間の検証・タイムスタンプの確認）、`middleware/hmac.go`（`/api/v1` に適用）、`middleware/bodylimit.go`（1MB を超えたら 413）、`backend/testdata/hmac_vectors.json`（テストベクタ 6 件。Go とは別に Python の標準ライブラリで計算した値）。エラーレスポンスを `internal/apierror` に移した（middleware と handler の両方から使うため）。
 - 確認: テストベクタと同じ署名になる。正しい署名・旧シークレット（ローテーション中）は通る。署名なし・誤った鍵・期限切れ・未来すぎる・クエリ／メソッド／本文の改ざん・hex でない署名は 401 で、理由は返さない。本文が大きすぎると 413（Content-Length がなくても止まる）。
