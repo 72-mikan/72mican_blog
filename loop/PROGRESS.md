@@ -20,7 +20,7 @@
 - 次回への申し送り:
 -->
 
-### 2026-12-28 00:55 T05 公開 API（[x] 完了）
+### 2026-12-27 23:30 T05 公開 API（[x] 完了）
 - やったこと: API-P01 記事一覧（`page`・`per_page`・`tag`）、API-P02 記事詳細、API-P03 タグ一覧（公開記事数つき）、API-P05 slug 一覧、`/api/v1/healthz/db`。`internal/model`・`repository`（pgx で SQL を直接書く）・`service`・`handler` の層に分けた。接続プール（最小 0・起動時に接続しない・使われていない接続は早めに閉じる）。ハンドラのエラーはレスポンスに出さずログにだけ残す。
 - 確認: 実際の DB と署名付きリクエストで、下書き・非公開・公開日時前の予約・日時のある下書きが一覧／詳細（404）／slug 一覧／タグ数に出ないこと、公開日時を過ぎた予約は出ること、詳細に `body_markdown` が含まれないこと、ページ送り（範囲外は空）、タグでの絞り込み（存在しないタグは空）、不正なクエリは 400、署名なしは 401。
 - 判断したこと:
@@ -31,7 +31,7 @@
   - 新しい環境変数: `DB_MAX_CONNS`（既定 4）、`DB_MAX_CONN_IDLE_TIME`（既定 1m）、`MEDIA_PUBLIC_BASE_URL`（Phase 2。空なら画像の URL は null）。
 - 次回への申し送り: T06（管理者の作成 CLI）。
 
-### 2026-12-28 00:25 T04 Markdown の変換とサニタイズ（[x] 完了）
+### 2026-12-27 23:27 T04 Markdown の変換とサニタイズ（[x] 完了）
 - やったこと: `internal/markdown`（goldmark + GFM → 見出しの id → chroma の色付け（class で出力）→ 外部リンクの rel → bluemonday）、`Excerpt`（Markdown の記号を除いた本文の先頭 120 文字。概要が空のときに使う）。
 - 確認: GFM（表・取り消し線・タスクリスト・自動リンク）、コードの色付けが class で出る、見出しの id（日本語・重複・記号だけ）、外部リンク／アフィリエイト／内部リンク／mailto の rel、画像。`<script>`・`onerror`・`onclick`・`javascript:`（大文字・文字参照）・`data:`・`vbscript:`・iframe・style・svg・form・HTML コメントが残らないこと。100,000 文字の上限。
 - 判断したこと:
@@ -41,13 +41,13 @@
   - タスクリストのチェックボックスは表示用として `input type=checkbox disabled` だけ許可した。
 - 次回への申し送り: コードの色付けの CSS は Next.js 側（T12 の `PostBody`）で用意する（chroma の class 名を使う）。
 
-### 2026-12-28 00:05 T03 HMAC 署名の検証（[x] 完了）
+### 2026-12-27 23:25 T03 HMAC 署名の検証（[x] 完了）
 - やったこと: `internal/hmacsig`（署名対象の組み立て・署名・定数時間の検証・タイムスタンプの確認）、`middleware/hmac.go`（`/api/v1` に適用）、`middleware/bodylimit.go`（1MB を超えたら 413）、`backend/testdata/hmac_vectors.json`（テストベクタ 6 件。Go とは別に Python の標準ライブラリで計算した値）。エラーレスポンスを `internal/apierror` に移した（middleware と handler の両方から使うため）。
 - 確認: テストベクタと同じ署名になる。正しい署名・旧シークレット（ローテーション中）は通る。署名なし・誤った鍵・期限切れ・未来すぎる・クエリ／メソッド／本文の改ざん・hex でない署名は 401 で、理由は返さない。本文が大きすぎると 413（Content-Length がなくても止まる）。
 - 判断したこと: 鍵はシークレットの文字列（hex）をデコードせずに使う（Next.js 側は TextEncoder で文字列のまま鍵にするため、両側でそろえる）。検証はどの鍵で一致したかを時間で漏らさないよう、すべての鍵で計算する。
 - 次回への申し送り: T11（Next.js の署名）は `backend/testdata/hmac_vectors.json` を読んで同じ署名になることを確認する。
 
-### 2026-12-27 23:45 T02 ローカル DB とマイグレーション（[x] 完了）
+### 2026-12-27 23:23 T02 ローカル DB とマイグレーション（[x] 完了）
 - やったこと: `backend/migrations/000001_init.{up,down}.sql`（`設計/05` §8 の DDL。Phase 2 のテーブルも含む）、`migrations.go`（SQL の埋め込み）、`backend/localdb/init.sh`（ローカルの `blog_api` ロールを作る）、`scripts/migrate.sh`（`api` コンテナの中の migrate で up / down / version）、`internal/testutil`（テストごとに使い捨てのデータベースを作ってマイグレーションする）。開発段階のイメージに migrate v4.20.1 を追加。
 - 確認: up → down → up が通るテスト、`blog_api` で DML はできて DDL（CREATE / DROP / ALTER、public への作成）はできないテスト、制約（メールの小文字、スラッグの形式、公開日時の必須、ステータス）と `updated_at` のトリガーのテスト。`scripts/migrate.sh up` で開発用の DB に 9 テーブルができた。
 - 判断したこと:
