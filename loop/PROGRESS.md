@@ -12,6 +12,8 @@
 
 - **ログイン試行の制限の値**（T07）: `LOGIN_FAIL_WINDOW`・`LOGIN_MAX_FAILS_PER_EMAIL`・`LOGIN_MAX_FAILS_PER_IP` は必須の環境変数にし、既定値をコードに書いていない。`.env.example` とローカルの `.env` にはダミー値（10m / 3 / 10）を入れた。本番の値は非公開の設計書に従って Secret Manager に設定する。
 
+- **Node.js のバージョン**（T10）: `frontend/.node-version` は 26.15.1（作業時点の Active LTS）にした。設計書には具体的なバージョンがない。24（Maintenance LTS）にしたい場合は `.node-version` と `frontend/Dockerfile` の `NODE_VERSION` を変える。
+
 ## 解決済み
 
 - （なし）
@@ -24,6 +26,18 @@
 - 判断したこと:
 - 次回への申し送り:
 -->
+
+### 2026-12-27 23:49 T10 frontend の雛形（[x] 完了）
+- やったこと: create-next-app（Next.js 16.5.3、TypeScript、App Router、`src/`、Tailwind CSS 4）をコンテナの中で作り、shadcn/ui（`components/ui`・`lib/utils.ts`）、Prettier、ESLint（`eslint-config-prettier`、`type` に統一するルール）、Vitest + React Testing Library（jsdom）、zod の `lib/env.ts`（サーバー用と `NEXT_PUBLIC_` 用、`server-only`）と `.env.local.example`、`.node-version`、`frontend/Dockerfile`（`node:26.15.1-trixie-slim`）、compose の `web`（`./frontend` をマウント、`node_modules`・npm のキャッシュは volume、PC の UID、`API_BASE_URL=http://api:8080`、127.0.0.1:3000）。`@opennextjs/cloudflare`・`wrangler` も入れた（設定は T15）。
+- 確認: `docker compose up -d web` で `localhost:3000` が 200（`lang="ja"`・仮のトップページ）。`scripts/check.sh` で format:check・lint・typecheck・test・build を含む 11 件が通る。env の検証のテスト（足りない値・形式の違う値はエラー、エラーに値を出さない）。
+- 判断したこと:
+  - create-next-app 16.5 の初期設定は `cacheComponents: true` だったので外した（設計/08 §1「`use cache` は使わない」）。
+  - Web フォント（`next/font/google` の Geist）は使わず、端末のフォント（日本語のフォントを含む）にした。ビルド時に外部から取得しないため。
+  - npm 11 は依存のインストールスクリプトを許可制にしている。wrangler が使う `esbuild` と `workerd` だけを `package.json` の `allowScripts` で許可した（バージョンを上げたら許可し直す）。
+  - `lib/env.ts` は読み込み時ではなく最初に使うときに検証する（秘密の値のない環境でも build できるように）。
+  - `typecheck` は `next typegen && tsc --noEmit`（`LayoutProps` などの型を作ってから確認する）。
+  - Next.js が作る `frontend/AGENTS.md` は、`next dev` が作り直すので Git に入れた。
+- 次回への申し送り: T11（`lib/request.ts`）。`backend/testdata/hmac_vectors.json` を Vitest から読む。`server-only` はテストでは空のモジュールに置き換えている（`vitest.config.mts`）。
 
 ### 2026-12-27 23:45 T09 ローカル確認用コマンド（[x] 完了）
 - やったこと: `cmd/apicall`（`internal/hmacsig` で署名して localhost の API を呼ぶ）。`-d`（`@ファイル` は 1 バイトも変えずに送る）・`-ip`・`-token`・`-v`。ログインに成功したらトークンを `.apicall_session`（0600）に保存し、次から `Authorization` に付ける。ログアウトで消す。見本の本文 `testdata/post.json`。

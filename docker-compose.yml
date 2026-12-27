@@ -79,6 +79,31 @@ services:
       db:
         condition: service_healthy
 
+  # Next.js の開発サーバー（http://localhost:3000）。Go は compose のネットワークで http://api:8080 を呼ぶ
+  web:
+    build:
+      context: ./frontend
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - web-node-modules:/app/node_modules
+      - web-cache:/cache
+    environment:
+      API_BASE_URL: http://api:8080
+      # ファイルの変更を確実に検知する（Docker Desktop / WSL のマウントでは通知が届かないことがある）
+      WATCHPACK_POLLING: "true"
+    env_file:
+      - path: ./frontend/.env.local
+        required: false
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
 volumes:
   db-data:
   go-cache:
+  web-node-modules:
+  web-cache:
