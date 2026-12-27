@@ -1,0 +1,60 @@
+# ===== 秘密の値（絶対に Git に入れない） =====
+# 環境変数。見本（.env.example / .env.local.example）だけは入れる
+.env
+.env.*
+.envrc
+.dev.vars
+.dev.vars.*
+!.env.example
+!.env.*.example
+!.dev.vars.example
+
+# 鍵・証明書・GCP のサービスアカウントの鍵
+*.pem
+*.key
+*.p12
+*service-account*.json
+*credentials*.json
+
+# ローカル確認用コマンドが保存するセッショントークン
+.apicall_session
+
+# Bruno / Postman の Environment（秘密鍵を含む）
+backend/bruno/**/environments/
+*.postman_environment.json
+*.postman_globals.json
+
+# DB のバックアップ（migrations の .sql は Git に入れるので、*.sql は除外しない）
+*.dump
+*.sql.gz
+
+# ===== Next.js =====
+node_modules/
+.next/
+out/
+.open-next/
+.wrangler/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# ===== Go =====
+backend/bin/
+backend/tmp/
+*.test
+*.out
+
+# ===== テストの出力 =====
+coverage/
+playwright-report/
+test-results/
+blob-report/
+# Playwright が保存するログイン状態
+playwright/.auth/
+
+# ===== OS・エディタ・ログ =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
