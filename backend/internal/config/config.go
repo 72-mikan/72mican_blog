@@ -25,6 +25,12 @@ type Config struct {
 	AppEnv Env    `env:"APP_ENV" envDefault:"development"`
 
 	DatabaseURL string `env:"DATABASE_URL,required"`
+	// 接続プール: 最大数を小さく、使われていない接続は早めに閉じる（DB が休止できるように。設計/02 §5）
+	DBMaxConns        int32         `env:"DB_MAX_CONNS" envDefault:"4"`
+	DBMaxConnIdleTime time.Duration `env:"DB_MAX_CONN_IDLE_TIME" envDefault:"1m"`
+
+	// MediaPublicBaseURL は画像の公開 URL の先頭（例: https://media.example.com）。Phase 2 で使う。空なら画像の URL を返さない
+	MediaPublicBaseURL string `env:"MEDIA_PUBLIC_BASE_URL"`
 
 	// HMACSecrets は「現行,旧」の順に並んだ HMAC のシークレット（ローテーション用に最大 2 つ）。
 	HMACSecrets []string `env:"API_HMAC_SECRETS,required" envSeparator:","`
@@ -92,6 +98,10 @@ func (c *Config) validate() error {
 		errs = append(errs, errors.New("SESSION_ABSOLUTE_TTL and SESSION_IDLE_TTL must be positive"))
 	} else if c.SessionIdleTTL > c.SessionAbsoluteTTL {
 		errs = append(errs, errors.New("SESSION_IDLE_TTL must not exceed SESSION_ABSOLUTE_TTL"))
+	}
+
+	if c.DBMaxConns < 1 || c.DBMaxConnIdleTime <= 0 {
+		errs = append(errs, errors.New("DB_MAX_CONNS and DB_MAX_CONN_IDLE_TIME must be positive"))
 	}
 
 	if _, err := time.Parse("15:04", c.ScheduledPublishTime); err != nil {

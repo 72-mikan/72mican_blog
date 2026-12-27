@@ -43,7 +43,7 @@
 - 内容: `internal/markdown`（Markdown → HTML、コードの色付けは CSS クラス、サニタイズ）
 - 完了条件: GFM の表・コードブロックが変換される。`<script>`・`javascript:` の URL・イベント属性が消えるテストが通る
 
-### [ ] T05 公開 API
+### [x] T05 公開 API
 - 依存: T02, T03, T04
 - 参照: `設計/06` API-P01・P02・P03・P05、`設計/05` §9、`設計/01` §3.3（公開状態）
 - 内容: repository / service / handler。公開中の判定は `status IN ('published','scheduled') AND published_at <= now()`

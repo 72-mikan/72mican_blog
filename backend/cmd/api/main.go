@@ -14,6 +14,8 @@ import (
 
 	"github.com/72-mikan/72mican_blog/backend/internal/config"
 	"github.com/72-mikan/72mican_blog/backend/internal/handler"
+	"github.com/72-mikan/72mican_blog/backend/internal/repository"
+	"github.com/72-mikan/72mican_blog/backend/internal/service"
 )
 
 func main() {
@@ -32,9 +34,24 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	pool, err := repository.NewPool(context.Background(), cfg.DatabaseURL, repository.PoolConfig{
+		MaxConns: cfg.DBMaxConns, MaxConnIdleTime: cfg.DBMaxConnIdleTime,
+	})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	publicSvc := service.NewPublicService(
+		repository.NewPostRepository(pool), repository.NewTagRepository(pool), cfg.MediaPublicBaseURL)
+	deps := handler.Deps{
+		Public: handler.NewPublicHandler(publicSvc),
+		PingDB: func(ctx context.Context) error { return repository.Ping(ctx, pool) },
+	}
+
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", cfg.Port),
-		Handler:           handler.NewRouter(cfg, logger),
+		Handler:           handler.NewRouter(cfg, logger, deps),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

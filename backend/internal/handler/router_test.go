@@ -18,7 +18,7 @@ func init() { gin.SetMode(gin.TestMode) }
 func newTestRouter(t *testing.T) *gin.Engine {
 	t.Helper()
 	cfg := &config.Config{AppEnv: config.EnvDevelopment}
-	return NewRouter(cfg, slog.New(slog.DiscardHandler))
+	return NewRouter(cfg, slog.New(slog.DiscardHandler), Deps{})
 }
 
 func TestHealthz(t *testing.T) {
