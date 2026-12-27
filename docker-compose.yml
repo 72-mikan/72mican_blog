@@ -1,0 +1,72 @@
+# ローカル環境一式（設計/02 §6.1）
+#   開発:          docker compose up -d                 → db・api（localhost:8080）
+#   本番相当も起動: docker compose --profile prod up -d  → 上に加えて api-prod（localhost:8081）
+# ここに書く値はローカル専用。秘密の値は backend/.env（Git に入れない。backend/.env.example から作る）に置く。
+
+name: 72mican_blog
+
+x-backend-env: &backend-env
+  # ローカル専用の DB（本番は Neon。sslmode=require の接続文字列を Secret Manager に置く）
+  DATABASE_URL: postgres://blog:blog@db:5432/blog?sslmode=disable
+
+services:
+  db:
+    # Neon のプロジェクトと同じメジャーバージョンにする（設計/02 §6.1）
+    image: postgres:18
+    environment:
+      POSTGRES_USER: blog
+      POSTGRES_PASSWORD: blog
+      POSTGRES_DB: blog
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blog -d blog"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # 開発用: 本番と同じ Dockerfile の開発段階 + air（保存すると自動で再起動）
+  api:
+    build:
+      context: ./backend
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    environment:
+      <<: *backend-env
+      APP_ENV: development
+    env_file:
+      - path: ./backend/.env
+        required: false
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./backend:/app
+      - go-cache:/cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 本番相当: Cloud Run と同じイメージ（distroless）をそのまま動かす
+  api-prod:
+    profiles: ["prod"]
+    build:
+      context: ./backend
+      target: runtime
+    environment:
+      <<: *backend-env
+      APP_ENV: production
+    env_file:
+      - path: ./backend/.env
+        required: false
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  go-cache:
