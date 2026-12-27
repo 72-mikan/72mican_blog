@@ -103,6 +103,9 @@ func (s *PublicService) toPublic(sm model.PublicPostSummary) PublicPost {
 	return PublicPost{PublicPostSummary: sm, CoverImageURL: s.mediaURL(sm.CoverPath)}
 }
 
+// MediaURL は画像の保存先を公開 URL にする（管理 API でも使う）。
+func (s *PublicService) MediaURL(path *string) *string { return s.mediaURL(path) }
+
 func (s *PublicService) mediaURL(path *string) *string {
 	if path == nil || s.mediaBaseURL == "" {
 		return nil

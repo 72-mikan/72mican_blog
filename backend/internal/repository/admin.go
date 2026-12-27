@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -45,8 +44,7 @@ func (r *AdminRepository) CreateAdmin(ctx context.Context, a NewAdmin) (string, 
 		VALUES ($1, $2, $3, $4, $5) RETURNING id`,
 		a.Email, a.PasswordHash, a.DisplayName, a.TOTPSecret, a.TOTPLastStep,
 	).Scan(&id)
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+	if isUniqueViolation(err) {
 		return "", ErrConflict
 	}
 	if err != nil {

@@ -18,6 +18,8 @@ import (
 type Deps struct {
 	Public *PublicHandler
 	Auth   *AuthHandler
+	Posts  *AdminPostHandler
+	Tags   *AdminTagHandler
 	// Authenticate はセッショントークンを確かめる（管理 API の入口）。
 	Authenticate middleware.Authenticator
 	// PingDB は /api/v1/healthz/db で使う。
@@ -66,6 +68,21 @@ func registerV1(v1 *gin.RouterGroup, d Deps) {
 		admin := v1.Group("/admin", middleware.RequireSession(d.Authenticate))
 		admin.POST("/auth/logout", d.Auth.Logout)
 		admin.GET("/auth/me", d.Auth.Me)
+
+		if d.Posts != nil {
+			admin.GET("/posts", d.Posts.List)
+			admin.GET("/posts/:id", d.Posts.Get)
+			admin.POST("/posts", d.Posts.Create)
+			admin.PUT("/posts/:id", d.Posts.Update)
+			admin.DELETE("/posts/:id", d.Posts.Delete)
+			admin.PATCH("/posts/:id/status", d.Posts.ChangeStatus)
+		}
+		if d.Tags != nil {
+			admin.GET("/tags", d.Tags.List)
+			admin.POST("/tags", d.Tags.Create)
+			admin.PUT("/tags/:id", d.Tags.Update)
+			admin.DELETE("/tags/:id", d.Tags.Delete)
+		}
 	}
 }
 

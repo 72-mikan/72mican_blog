@@ -18,6 +18,7 @@ import (
 	"github.com/72-mikan/72mican_blog/backend/internal/auth"
 	"github.com/72-mikan/72mican_blog/backend/internal/config"
 	"github.com/72-mikan/72mican_blog/backend/internal/hmacsig"
+	"github.com/72-mikan/72mican_blog/backend/internal/markdown"
 	"github.com/72-mikan/72mican_blog/backend/internal/repository"
 	"github.com/72-mikan/72mican_blog/backend/internal/service"
 	"github.com/72-mikan/72mican_blog/backend/internal/testutil"
@@ -81,8 +82,17 @@ func newAuthFixture(t *testing.T) *authFixture {
 		t.Fatal(err)
 	}
 	cfg := &config.Config{AppEnv: config.EnvDevelopment, HMACSecrets: []string{testSecret}}
+	publicSvc := service.NewPublicService(repository.NewPostRepository(db.App), repository.NewTagRepository(db.App), "https://media.example.com")
+	postSvc, err := service.NewAdminPostService(repository.NewAdminPostRepository(db.App),
+		markdown.New(markdown.Options{SponsoredDomains: []string{"amazon.co.jp"}}), "07:00", time.Now) // 公開の判定は DB の now() と比べるので実際の時刻
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := NewRouter(cfg, slog.New(slog.DiscardHandler), Deps{
-		Auth: NewAuthHandler(svc), Authenticate: AuthenticatorFrom(svc),
+		Public: NewPublicHandler(publicSvc),
+		Auth:   NewAuthHandler(svc), Authenticate: AuthenticatorFrom(svc),
+		Posts: NewAdminPostHandler(postSvc, publicSvc.MediaURL),
+		Tags:  NewAdminTagHandler(service.NewAdminTagService(repository.NewTagRepository(db.App))),
 	})
 	// 初期設定で使ったコードの時間枠を過ぎておく
 	clock.Advance(30 * time.Second)

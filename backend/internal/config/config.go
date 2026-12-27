@@ -38,6 +38,9 @@ type Config struct {
 	SessionAbsoluteTTL time.Duration `env:"SESSION_ABSOLUTE_TTL" envDefault:"168h"`
 	SessionIdleTTL     time.Duration `env:"SESSION_IDLE_TTL" envDefault:"24h"`
 
+	// SponsoredDomains はアフィリエイト用のドメイン（カンマ区切り）。リンクに rel="sponsored" を付ける
+	SponsoredDomains []string `env:"SPONSORED_DOMAINS" envSeparator:","`
+
 	// TOTPEncryptionKey は TOTP の秘密の値を暗号化する鍵（64 桁 hex）。
 	TOTPEncryptionKey string `env:"TOTP_ENCRYPTION_KEY,required"`
 

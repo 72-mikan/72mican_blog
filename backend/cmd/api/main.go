@@ -15,6 +15,7 @@ import (
 	"github.com/72-mikan/72mican_blog/backend/internal/auth"
 	"github.com/72-mikan/72mican_blog/backend/internal/config"
 	"github.com/72-mikan/72mican_blog/backend/internal/handler"
+	"github.com/72-mikan/72mican_blog/backend/internal/markdown"
 	"github.com/72-mikan/72mican_blog/backend/internal/repository"
 	"github.com/72-mikan/72mican_blog/backend/internal/service"
 	"github.com/72-mikan/72mican_blog/backend/internal/turnstile"
@@ -58,7 +59,15 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	postSvc, err := service.NewAdminPostService(repository.NewAdminPostRepository(pool),
+		markdown.New(markdown.Options{SponsoredDomains: cfg.SponsoredDomains}), cfg.ScheduledPublishTime, time.Now)
+	if err != nil {
+		return err
+	}
+
 	deps := handler.Deps{
+		Posts:        handler.NewAdminPostHandler(postSvc, publicSvc.MediaURL),
+		Tags:         handler.NewAdminTagHandler(service.NewAdminTagService(repository.NewTagRepository(pool))),
 		Public:       handler.NewPublicHandler(publicSvc),
 		Auth:         handler.NewAuthHandler(authSvc),
 		Authenticate: handler.AuthenticatorFrom(authSvc),
