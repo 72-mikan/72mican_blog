@@ -50,7 +50,7 @@ playwright-report/
 test-results/
 blob-report/
 # Playwright が保存するログイン状態
-playwright/.auth/
+**/playwright/.auth/
 
 # ===== OS・エディタ・ログ =====
 .DS_Store
