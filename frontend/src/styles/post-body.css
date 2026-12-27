@@ -1,0 +1,395 @@
+/* 記事の本文（Go が Markdown から変換した HTML）の見た目。PostBody の .post-body の中だけに当てる */
+.post-body {
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.post-body > * + * {
+  margin-top: 1.25em;
+}
+.post-body h1,
+.post-body h2,
+.post-body h3,
+.post-body h4 {
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: 2em;
+  scroll-margin-top: 1rem;
+}
+.post-body h1 {
+  font-size: 1.75rem;
+}
+.post-body h2 {
+  font-size: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25em;
+}
+.post-body h3 {
+  font-size: 1.25rem;
+}
+.post-body a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.post-body ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+.post-body ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.post-body li + li {
+  margin-top: 0.25em;
+}
+.post-body blockquote {
+  border-left: 4px solid var(--border);
+  padding-left: 1em;
+  color: var(--muted-foreground);
+}
+.post-body code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.post-body :not(pre) > code {
+  background: var(--muted);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+.post-body pre {
+  overflow-x: auto;
+  border-radius: 6px;
+  padding: 1em;
+  line-height: 1.6;
+  font-size: 0.875rem;
+}
+.post-body table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.post-body th,
+.post-body td {
+  border: 1px solid var(--border);
+  padding: 0.4em 0.8em;
+}
+.post-body img {
+  max-width: 100%;
+  height: auto;
+}
+.post-body hr {
+  border-color: var(--border);
+}
+
+/* コードの色付け（chroma の github スタイル。Go の chroma から生成した CSS） */
+/* PreWrapper */
+.chroma {
+  background-color: #f7f7f7;
+  -webkit-text-size-adjust: none;
+}
+/* Error */
+.chroma .err {
+  color: #f6f8fa;
+  background-color: #82071e;
+}
+/* LineLink */
+.chroma .lnlinks {
+  outline: none;
+  text-decoration: none;
+  color: inherit;
+}
+/* LineTableTD */
+.chroma .lntd {
+  vertical-align: top;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+/* LineTable */
+.chroma .lntable {
+  border-spacing: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+/* LineHighlight */
+.chroma .hl {
+  background-color: #dedede;
+}
+/* LineNumbersTable */
+.chroma .lnt {
+  white-space: pre;
+  -webkit-user-select: none;
+  user-select: none;
+  margin-right: 0.4em;
+  padding: 0 0.4em 0 0.4em;
+  color: #7f7f7f;
+}
+/* LineNumbers */
+.chroma .ln {
+  white-space: pre;
+  -webkit-user-select: none;
+  user-select: none;
+  margin-right: 0.4em;
+  padding: 0 0.4em 0 0.4em;
+  color: #7f7f7f;
+}
+/* Line */
+.chroma .line {
+  display: flex;
+}
+/* Keyword */
+.chroma .k {
+  color: #cf222e;
+}
+/* KeywordConstant */
+.chroma .kc {
+  color: #cf222e;
+}
+/* KeywordDeclaration */
+.chroma .kd {
+  color: #cf222e;
+}
+/* KeywordNamespace */
+.chroma .kn {
+  color: #cf222e;
+}
+/* KeywordPseudo */
+.chroma .kp {
+  color: #cf222e;
+}
+/* KeywordReserved */
+.chroma .kr {
+  color: #cf222e;
+}
+/* KeywordType */
+.chroma .kt {
+  color: #cf222e;
+}
+/* NameAttribute */
+.chroma .na {
+  color: #1f2328;
+}
+/* NameClass */
+.chroma .nc {
+  color: #1f2328;
+}
+/* NameConstant */
+.chroma .no {
+  color: #0550ae;
+}
+/* NameDecorator */
+.chroma .nd {
+  color: #0550ae;
+}
+/* NameEntity */
+.chroma .ni {
+  color: #6639ba;
+}
+/* NameLabel */
+.chroma .nl {
+  color: #990000;
+  font-weight: bold;
+}
+/* NameNamespace */
+.chroma .nn {
+  color: #24292e;
+}
+/* NameOther */
+.chroma .nx {
+  color: #1f2328;
+}
+/* NameTag */
+.chroma .nt {
+  color: #0550ae;
+}
+/* NameBuiltin */
+.chroma .nb {
+  color: #6639ba;
+}
+/* NameBuiltinPseudo */
+.chroma .bp {
+  color: #6a737d;
+}
+/* NameVariable */
+.chroma .nv {
+  color: #953800;
+}
+/* NameVariableClass */
+.chroma .vc {
+  color: #953800;
+}
+/* NameVariableGlobal */
+.chroma .vg {
+  color: #953800;
+}
+/* NameVariableInstance */
+.chroma .vi {
+  color: #953800;
+}
+/* NameVariableMagic */
+.chroma .vm {
+  color: #953800;
+}
+/* NameFunction */
+.chroma .nf {
+  color: #6639ba;
+}
+/* NameFunctionMagic */
+.chroma .fm {
+  color: #6639ba;
+}
+/* LiteralString */
+.chroma .s {
+  color: #0a3069;
+}
+/* LiteralStringAffix */
+.chroma .sa {
+  color: #0a3069;
+}
+/* LiteralStringBacktick */
+.chroma .sb {
+  color: #0a3069;
+}
+/* LiteralStringChar */
+.chroma .sc {
+  color: #0a3069;
+}
+/* LiteralStringDelimiter */
+.chroma .dl {
+  color: #0a3069;
+}
+/* LiteralStringDoc */
+.chroma .sd {
+  color: #0a3069;
+}
+/* LiteralStringDouble */
+.chroma .s2 {
+  color: #0a3069;
+}
+/* LiteralStringEscape */
+.chroma .se {
+  color: #0a3069;
+}
+/* LiteralStringHeredoc */
+.chroma .sh {
+  color: #0a3069;
+}
+/* LiteralStringInterpol */
+.chroma .si {
+  color: #0a3069;
+}
+/* LiteralStringOther */
+.chroma .sx {
+  color: #0a3069;
+}
+/* LiteralStringRegex */
+.chroma .sr {
+  color: #0a3069;
+}
+/* LiteralStringSingle */
+.chroma .s1 {
+  color: #0a3069;
+}
+/* LiteralStringSymbol */
+.chroma .ss {
+  color: #032f62;
+}
+/* LiteralNumber */
+.chroma .m {
+  color: #0550ae;
+}
+/* LiteralNumberBin */
+.chroma .mb {
+  color: #0550ae;
+}
+/* LiteralNumberFloat */
+.chroma .mf {
+  color: #0550ae;
+}
+/* LiteralNumberHex */
+.chroma .mh {
+  color: #0550ae;
+}
+/* LiteralNumberInteger */
+.chroma .mi {
+  color: #0550ae;
+}
+/* LiteralNumberIntegerLong */
+.chroma .il {
+  color: #0550ae;
+}
+/* LiteralNumberOct */
+.chroma .mo {
+  color: #0550ae;
+}
+/* Operator */
+.chroma .o {
+  color: #0550ae;
+}
+/* OperatorWord */
+.chroma .ow {
+  color: #0550ae;
+}
+/* OperatorReserved */
+.chroma .or {
+  color: #0550ae;
+}
+/* Punctuation */
+.chroma .p {
+  color: #1f2328;
+}
+/* Comment */
+.chroma .c {
+  color: #57606a;
+}
+/* CommentHashbang */
+.chroma .ch {
+  color: #57606a;
+}
+/* CommentMultiline */
+.chroma .cm {
+  color: #57606a;
+}
+/* CommentSingle */
+.chroma .c1 {
+  color: #57606a;
+}
+/* CommentSpecial */
+.chroma .cs {
+  color: #57606a;
+}
+/* CommentPreproc */
+.chroma .cp {
+  color: #57606a;
+}
+/* CommentPreprocFile */
+.chroma .cpf {
+  color: #57606a;
+}
+/* GenericDeleted */
+.chroma .gd {
+  color: #82071e;
+  background-color: #ffebe9;
+}
+/* GenericEmph */
+.chroma .ge {
+  color: #1f2328;
+}
+/* GenericInserted */
+.chroma .gi {
+  color: #116329;
+  background-color: #dafbe1;
+}
+/* GenericOutput */
+.chroma .go {
+  color: #1f2328;
+}
+/* GenericUnderline */
+.chroma .gl {
+  text-decoration: underline;
+}
+/* TextWhitespace */
+.chroma .w {
+  color: #ffffff;
+}

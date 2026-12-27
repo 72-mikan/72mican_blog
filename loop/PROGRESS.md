@@ -14,6 +14,10 @@
 
 - **Node.js のバージョン**（T10）: `frontend/.node-version` は 26.15.1（作業時点の Active LTS）にした。設計書には具体的なバージョンがない。24（Maintenance LTS）にしたい場合は `.node-version` と `frontend/Dockerfile` の `NODE_VERSION` を変える。
 
+- **公開画面をビルド時に生成しない作り**（T12）: 本番の秘密の値（`API_HMAC_SECRET`）は Workers の実行時にだけ渡すので、ビルド時には Go を呼べない。そのため公開画面はすべて「ビルド時は生成せず、最初のアクセスで生成してキャッシュする」形（`generateStaticParams` が空配列）にした。`/` は `/page/1` に書き換え（`next.config.ts` の rewrites）、`/tags` は `/tags/[[...slug]]`（タグ一覧とタグ別一覧を 1 つのルートにまとめた）。タグ別一覧の 2 ページ目以降は `/tags/{slug}/page/{n}`。設計書（03・07 §1 のディレクトリ）の形と違うので、問題がなければ設計書に反映してほしい。
+- **目次・前後の記事**（T12）: 設計/03 P-03 で「任意」の目次と前後の記事リンクは作っていない。
+- **ローカル用のコマンド devseed**（T12）: E2E と画面の確認のため、決まった管理者（パスワードと TOTP の秘密の値は `backend/.env` の `SEED_*`）とサンプルの記事を作る `cmd/devseed` を足した（設計/09 §7 の「テスト用 DB の管理者の秘密の値からコードを計算する」のため）。ローカルの DB（ホストが db / localhost）以外と `APP_ENV=production` では動かない。設計/09 に手順を追記してほしい。
+
 ## 解決済み
 
 - （なし）
@@ -26,6 +30,16 @@
 - 判断したこと:
 - 次回への申し送り:
 -->
+
+### 2026-12-28 00:08 T12 公開画面（[x] 完了）
+- やったこと: トップ・ページ送り（`/page/[n]`）・記事詳細・タグ一覧・タグ別一覧・About・404・エラー画面（`(public)/error.tsx`・`global-error.tsx`）・`robots.ts`。`apis/posts.server.ts`・`apis/tags.server.ts`（キャッシュタグ `posts` / `tags` / `post:{slug}` / `post-details`、一覧系は `revalidate: 3600`）、`constants/cacheTags.ts`、`PostBody`（`dangerouslySetInnerHTML` はここだけ）、プロモーション表示（一覧の PR バッジ・記事のタイトル直下）、OGP・canonical、本文の CSS（chroma の github スタイルを Go から生成）。`cmd/devseed`（ローカル用の管理者とサンプルの記事）。
+- 確認: コンポーネント・関数のテスト（76 件）。`next start`（本番モード）で、`/`・記事・タグ・About が 200、`/page/1` → `/` に 308、範囲外のページ・形式の違う slug・存在しない slug・下書き・存在しないタグは 404。存在しない slug・下書きの記事では Go の記事詳細 API を呼ばない（Go のログで確認。slug 一覧だけを使う）。ビルドは Go と秘密の値なしで通る。ルートレイアウトと `(public)` で動的 API を使っていない。
+- 判断したこと:
+  - ビルド時に Go を呼ばない作り（上の「要確認」）。
+  - 記事詳細の `generateMetadata` も同じ `loadPublicPost`（slug 一覧で確認してから詳細を取る）を使う（最初の作りでは `generateMetadata` が存在しない slug でも Go を呼んでいたのを直した）。
+  - Web フォントなし・日付は JST で表示（`utils/formatDate.ts`）。更新日は公開日と日付が違うときだけ表示。
+  - タグ一覧の取得には `tags` と `posts` の両方のタグを付けた（記事の公開・非公開で記事数が変わるため）。
+- 次回への申し送り: T13（ログイン画面と proxy）。ローカルの管理者は `docker compose exec api go run ./cmd/devseed` で作れる（認証コードは `SEED_ADMIN_TOTP_SECRET` から計算する）。
 
 ### 2026-12-27 23:51 T11 Go の呼び出し共通関数（署名付き fetch）（[x] 完了）
 - やったこと: `lib/hmac.ts`（Web Crypto API で SHA-256・HMAC-SHA256）、`lib/request.ts`（`server-only`。署名・`Authorization`・`X-Forwarded-Client-IP`・タイムアウト 10 秒・Result 型への変換）、`types/result.ts`（`ok` / `err`）。compose の `web` に `backend/testdata` を読み取り専用でマウントした。

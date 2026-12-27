@@ -90,7 +90,7 @@
 - 内容: `lib/request.ts`（`server-only`、Web Crypto API で HMAC 署名、Result 型）、`types/result.ts`
 - 完了条件: `backend/testdata/hmac_vectors.json` と同じ署名になるテストが通る
 
-### [ ] T12 公開画面
+### [x] T12 公開画面
 - 依存: T05, T11
 - 参照: `設計/03`（P-01〜P-06）、`設計/08` §2・§3（キャッシュタグ、存在しない slug の扱い）
 - 内容: トップ・ページ送り・記事詳細・タグ一覧・タグ別一覧・About。`PostBody`（`body_html` の表示）、プロモーション表示
