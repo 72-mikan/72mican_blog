@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# コミット前に必ずテストを含む全チェックを実行する。失敗したらコミットしない。
+# 有効化（クローンごとに 1 回）: git config core.hooksPath .githooks
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-commit: scripts/check.sh を実行します"
+if ! scripts/check.sh; then
+  echo "pre-commit: チェックが失敗したのでコミットを中止しました。"
+  exit 1
+fi
