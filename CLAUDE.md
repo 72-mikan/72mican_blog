@@ -32,7 +32,7 @@
 | 速いチェック（frontend の build を省く） | `FAST=1 scripts/check.sh` |
 | コミット前チェックの有効化（クローンごとに 1 回） | `git config core.hooksPath .githooks` |
 | 開発環境の起動（db・api・web） | `docker compose up -d`（作成後） |
-| 本番相当の起動（api-prod・web-preview） | `docker compose --profile prod up -d`（作成後） |
+| 本番相当も起動（開発用の db・api・web に加えて api-prod・web-preview） | `docker compose --profile prod up -d`（作成後） |
 | Backend のコマンド | `docker compose run --rm -T api sh -c 'go test ./...'` |
 | Frontend のコマンド | `docker compose run --rm -T --no-deps web sh -c 'npm run test'` |
 | 後片付け | `docker compose down`（DB のデータも消すときは `-v`） |
@@ -46,7 +46,10 @@
 - ブランチ: `main` に直接コミットしない。作業ブランチ → PR → main
 - 型は `type` に統一、Result 型でエラーを返す（`設計/08` §1）
 - テスト: HMAC 署名は Go と TypeScript で同じテストベクタ（`backend/testdata/hmac_vectors.json`）を使う
-- 秘密の値は `.env` 系ファイルにだけ置く（`.gitignore` 済み）。`.env` 系ファイルは読まない・作らない（見本の `*.example` は可）
+- 秘密の値は `.env` 系ファイル（`backend/.env`・`frontend/.env.local`・`frontend/.dev.vars`）にだけ置く（`.gitignore` 済み）
+  - 本番の値は扱わない（作らない・読まない・聞かない）
+  - ローカル用の `.env` 系ファイルは、見本（`*.example`）をコピーし、秘密の値には `openssl rand -hex 32` などで作ったローカル専用の値を入れて作ってよい。Git には入れない。値をログ・コミットメッセージ・`loop/PROGRESS.md` に書かない
+  - 新しい環境変数を足したら、見本（`*.example`）にもダミー値で足す
 
 ## 自律開発ループ
 
@@ -64,6 +67,6 @@
 - PR のマージ、`main` への直接コミット・push（作業ブランチへの push と PR の作成までは許可）
 - `git push --force`、他のブランチへの push
 - デプロイ、外部サービスのアカウント・課金・DNS の操作
-- 本物の秘密の値の作成・読み取り・コミット
+- 本番の秘密の値の作成・読み取り、秘密の値（ローカル用も含む）のコミット
 - チェックを通すためのテストの削除・無効化、`--no-verify`
 - 完了条件を満たしていないタスクに完了の印を付けること

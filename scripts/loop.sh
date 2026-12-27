@@ -30,6 +30,10 @@ if [[ "$(git config core.hooksPath)" != ".githooks" ]]; then
   echo "  git config core.hooksPath .githooks"
   exit 1
 fi
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker が動いていません。Docker を起動してから実行してください（チェックはコンテナの中で実行します）。"
+  exit 1
+fi
 if ! command -v claude >/dev/null 2>&1; then
   echo "claude コマンドが見つかりません。"; exit 1
 fi
