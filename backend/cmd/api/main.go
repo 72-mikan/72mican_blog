@@ -12,10 +12,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/72-mikan/72mican_blog/backend/internal/auth"
 	"github.com/72-mikan/72mican_blog/backend/internal/config"
 	"github.com/72-mikan/72mican_blog/backend/internal/handler"
 	"github.com/72-mikan/72mican_blog/backend/internal/repository"
 	"github.com/72-mikan/72mican_blog/backend/internal/service"
+	"github.com/72-mikan/72mican_blog/backend/internal/turnstile"
 )
 
 func main() {
@@ -44,9 +46,23 @@ func run(logger *slog.Logger) error {
 
 	publicSvc := service.NewPublicService(
 		repository.NewPostRepository(pool), repository.NewTagRepository(pool), cfg.MediaPublicBaseURL)
+	box, err := auth.NewSecretBox(cfg.TOTPEncryptionKey)
+	if err != nil {
+		return err
+	}
+	authSvc, err := service.NewAuthService(repository.NewAuthRepository(pool), turnstile.New(cfg.TurnstileSecretKey), box,
+		auth.Argon2Params{MemoryKiB: cfg.Argon2MemoryKiB, Time: cfg.Argon2Time, Threads: cfg.Argon2Threads},
+		service.LoginLimits{Window: cfg.LoginFailWindow, MaxFailsByEmail: cfg.LoginMaxFailsPerEmail, MaxFailsByIP: cfg.LoginMaxFailsPerIP},
+		service.SessionTTL{Absolute: cfg.SessionAbsoluteTTL, Idle: cfg.SessionIdleTTL}, time.Now)
+	if err != nil {
+		return err
+	}
+
 	deps := handler.Deps{
-		Public: handler.NewPublicHandler(publicSvc),
-		PingDB: func(ctx context.Context) error { return repository.Ping(ctx, pool) },
+		Public:       handler.NewPublicHandler(publicSvc),
+		Auth:         handler.NewAuthHandler(authSvc),
+		Authenticate: handler.AuthenticatorFrom(authSvc),
+		PingDB:       func(ctx context.Context) error { return repository.Ping(ctx, pool) },
 	}
 
 	srv := &http.Server{

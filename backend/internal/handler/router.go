@@ -17,6 +17,9 @@ import (
 // Deps はハンドラが使う依存。
 type Deps struct {
 	Public *PublicHandler
+	Auth   *AuthHandler
+	// Authenticate はセッショントークンを確かめる（管理 API の入口）。
+	Authenticate middleware.Authenticator
 	// PingDB は /api/v1/healthz/db で使う。
 	PingDB func(ctx context.Context) error
 }
@@ -56,6 +59,13 @@ func registerV1(v1 *gin.RouterGroup, d Deps) {
 		v1.GET("/posts/:slug", d.Public.GetPost)
 		v1.GET("/tags", d.Public.Tags)
 		v1.GET("/feed", d.Public.Feed)
+	}
+	if d.Auth != nil && d.Authenticate != nil {
+		v1.POST("/admin/auth/login", d.Auth.Login)
+
+		admin := v1.Group("/admin", middleware.RequireSession(d.Authenticate))
+		admin.POST("/auth/logout", d.Auth.Logout)
+		admin.GET("/auth/me", d.Auth.Me)
 	}
 }
 

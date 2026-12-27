@@ -67,7 +67,9 @@ services:
       target: runtime
     environment:
       <<: *backend-env
-      APP_ENV: production
+      # イメージは本番と同じ。APP_ENV は development にする（production では、ローカル用の
+      # Turnstile のテスト用キーなどを拒否して起動しないため。その確認は config のテストで行う）
+      APP_ENV: development
     env_file:
       - path: ./backend/.env
         required: false

@@ -38,6 +38,22 @@ type Config struct {
 	SessionAbsoluteTTL time.Duration `env:"SESSION_ABSOLUTE_TTL" envDefault:"168h"`
 	SessionIdleTTL     time.Duration `env:"SESSION_IDLE_TTL" envDefault:"24h"`
 
+	// TOTPEncryptionKey は TOTP の秘密の値を暗号化する鍵（64 桁 hex）。
+	TOTPEncryptionKey string `env:"TOTP_ENCRYPTION_KEY,required"`
+
+	// TurnstileSecretKey は Turnstile の検証用の秘密の値。
+	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY,required"`
+
+	// ログイン試行の制限。攻撃の手がかりになる値なので、コードに書かず環境変数で渡す（既定値なし）。
+	LoginFailWindow       time.Duration `env:"LOGIN_FAIL_WINDOW,required"`
+	LoginMaxFailsPerEmail int           `env:"LOGIN_MAX_FAILS_PER_EMAIL,required"`
+	LoginMaxFailsPerIP    int           `env:"LOGIN_MAX_FAILS_PER_IP,required"`
+
+	// argon2id のパラメータ（ログイン時に「存在しない管理者」のダミーの検証に使う。createadmin と同じ値にする）
+	Argon2MemoryKiB uint32 `env:"ARGON2_MEMORY_KIB" envDefault:"19456"`
+	Argon2Time      uint32 `env:"ARGON2_TIME" envDefault:"2"`
+	Argon2Threads   uint8  `env:"ARGON2_THREADS" envDefault:"1"`
+
 	// ScheduledPublishTime は予約の公開時刻（JST、HH:MM）。
 	ScheduledPublishTime string `env:"SCHEDULED_PUBLISH_TIME" envDefault:"07:00"`
 }
@@ -100,6 +116,19 @@ func (c *Config) validate() error {
 		errs = append(errs, errors.New("SESSION_IDLE_TTL must not exceed SESSION_ABSOLUTE_TTL"))
 	}
 
+	if b, err := hex.DecodeString(c.TOTPEncryptionKey); err != nil || len(b) != 32 {
+		errs = append(errs, errors.New("TOTP_ENCRYPTION_KEY must be 64 hex characters"))
+	}
+	if c.IsProduction() && isTurnstileTestSecret(c.TurnstileSecretKey) {
+		errs = append(errs, errors.New("TURNSTILE_SECRET_KEY must not be a Cloudflare test key in production"))
+	}
+	if c.LoginFailWindow <= 0 || c.LoginMaxFailsPerEmail < 1 || c.LoginMaxFailsPerIP < 1 {
+		errs = append(errs, errors.New("LOGIN_FAIL_WINDOW, LOGIN_MAX_FAILS_PER_EMAIL and LOGIN_MAX_FAILS_PER_IP must be positive"))
+	}
+	if c.Argon2MemoryKiB == 0 || c.Argon2Time == 0 || c.Argon2Threads == 0 {
+		errs = append(errs, errors.New("ARGON2_* must be positive"))
+	}
+
 	if c.DBMaxConns < 1 || c.DBMaxConnIdleTime <= 0 {
 		errs = append(errs, errors.New("DB_MAX_CONNS and DB_MAX_CONN_IDLE_TIME must be positive"))
 	}
@@ -109,4 +138,10 @@ func (c *Config) validate() error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// isTurnstileTestSecret は Cloudflare のテスト用の秘密の値かを返す（本番で使ってはいけない）。
+// テスト用の値は 1x / 2x / 3x で始まり、0 が並ぶ形をしている。
+func isTurnstileTestSecret(s string) bool {
+	return len(s) == 35 && (strings.HasPrefix(s, "1x0000") || strings.HasPrefix(s, "2x0000") || strings.HasPrefix(s, "3x0000"))
 }
