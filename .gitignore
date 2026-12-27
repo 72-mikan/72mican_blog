@@ -58,3 +58,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# ===== 自律開発ループ =====
+loop/logs/
+loop/STOP

@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# コミット前の全チェック（テストを含む）。Go・Next.js のチェックは Docker のコンテナの中で実行する。
+# 存在しないディレクトリのチェックは飛ばす。
+# 使い方: scripts/check.sh        （全部）
+#         FAST=1 scripts/check.sh （frontend の build を省く）
+set -uo pipefail
+
+cd "$(dirname "$0")/.."
+
+failed=()
+ran=0
+
+step() {
+  local name="$1"; shift
+  ran=$((ran + 1))
+  echo "==> ${name}"
+  if ! "$@"; then
+    failed+=("${name}")
+  fi
+}
+
+# --- 秘密の値が Git に入っていないか ---
+check_no_secrets() {
+  local bad
+  bad=$(git ls-files | grep -E '(^|/)(\.env(\..*)?|\.dev\.vars(\..*)?|\.envrc)$' | grep -vE '\.example$' || true)
+  if [[ -n "${bad}" ]]; then
+    echo "Git に入れてはいけないファイルがあります:"; echo "${bad}"; return 1
+  fi
+}
+step "秘密の値のファイルが Git に入っていない" check_no_secrets
+
+# チェックはコンテナの中で実行する（設計/02 §6.1。PC に Go・Node.js は不要）
+compose_ok() {
+  if [[ ! -f docker-compose.yml ]]; then
+    echo "docker-compose.yml がありません。チェックはコンテナの中で実行する方針です（設計/02 §6.1）。"; return 1
+  fi
+}
+# api / web コンテナの中でコマンドを実行する（作業ディレクトリはそれぞれ backend / frontend のソース）
+in_api() { docker compose run --rm -T api sh -c "$1"; }
+in_web() { docker compose run --rm -T --no-deps web sh -c "$1"; }
+
+# --- backend（Go） ---
+if [[ -f backend/go.mod ]]; then
+  if compose_ok; then
+    step "backend: gofmt" in_api 'out=$(gofmt -l .); if [ -n "$out" ]; then echo "gofmt が必要なファイル:"; echo "$out"; exit 1; fi'
+    step "backend: go vet" in_api 'go vet ./...'
+    step "backend: go test" in_api 'go test ./...'
+    step "backend: golangci-lint" in_api 'if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "golangci-lint がイメージにないので飛ばします"; fi'
+  else
+    failed+=("docker-compose.yml がない"); ran=$((ran + 1))
+  fi
+else
+  echo "--- backend/go.mod がないので backend のチェックを飛ばします"
+fi
+
+# --- frontend（Next.js） ---
+if [[ -f frontend/package.json ]]; then
+  if compose_ok; then
+    step "frontend: npm ci（node_modules がないときだけ）" in_web '[ -d node_modules/.bin ] || npm ci'
+    for s in format:check lint typecheck test; do
+      step "frontend: npm run ${s}" in_web "npm run ${s}"
+    done
+    if [[ "${FAST:-0}" != "1" ]]; then
+      step "frontend: npm run build" in_web 'npm run build'
+    fi
+  else
+    failed+=("docker-compose.yml がない"); ran=$((ran + 1))
+  fi
+else
+  echo "--- frontend/package.json がないので frontend のチェックを飛ばします"
+fi
+
+echo
+if (( ${#failed[@]} > 0 )); then
+  echo "失敗したチェック（${#failed[@]}/${ran}）:"
+  printf '  - %s\n' "${failed[@]}"
+  exit 1
+fi
+echo "すべてのチェックが通りました（${ran} 件）"
