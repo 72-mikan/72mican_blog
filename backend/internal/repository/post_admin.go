@@ -51,7 +51,10 @@ func (r *AdminPostRepository) ListAdmin(ctx context.Context, status string, limi
 		SELECT `+adminPostColumns+`
 		FROM app.posts p LEFT JOIN app.media m ON m.id = p.cover_media_id
 		WHERE ($1 = '' OR p.status = $1)
-		ORDER BY p.updated_at DESC, p.id
+		ORDER BY
+		  -- 予約中で絞り込んだときは公開予定日時の早い順、それ以外は更新日時の新しい順（設計/03 A-02）
+		  CASE WHEN $1 = 'scheduled' THEN p.published_at END ASC,
+		  p.updated_at DESC, p.id
 		LIMIT $2 OFFSET $3`, status, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list admin posts: %w", err)

@@ -346,3 +346,25 @@ func (a *adminSession) publicGet(uri string, out any) int {
 }
 
 var _ = httptest.NewRecorder
+
+// 予約中で絞り込んだときは公開予定日時の早い順に並ぶ。
+func TestAdmin_ListScheduledOrder(t *testing.T) {
+	a := newAdminSession(t)
+	jst := time.FixedZone("JST", 9*3600)
+	later := time.Now().In(jst).AddDate(0, 0, 5).Format("2006-01-02")
+	sooner := time.Now().In(jst).AddDate(0, 0, 2).Format("2006-01-02")
+	a.mustCall(http.MethodPost, "/api/v1/admin/posts", postBody("later", "scheduled", map[string]any{"scheduled_date": later}), http.StatusCreated)
+	a.mustCall(http.MethodPost, "/api/v1/admin/posts", postBody("sooner", "scheduled", map[string]any{"scheduled_date": sooner}), http.StatusCreated)
+
+	var list struct {
+		Data []map[string]any `json:"data"`
+	}
+	a.call(http.MethodGet, "/api/v1/admin/posts?status=scheduled", nil, &list)
+	if len(list.Data) != 2 || list.Data[0]["slug"] != "sooner" {
+		t.Errorf("scheduled order = %v", list.Data)
+	}
+	a.call(http.MethodGet, "/api/v1/admin/posts", nil, &list)
+	if len(list.Data) != 2 || list.Data[0]["slug"] != "sooner" { // 全件は更新日時の新しい順（後から作った sooner が先）
+		t.Errorf("default order = %v", list.Data)
+	}
+}

@@ -20,6 +20,8 @@
 
 - **ログイン画面の CSP**（T13）: ログイン画面は設計どおり静的な画面にしたので nonce を使えない。ログイン画面だけ nonce なしの CSP（`script-src 'self' 'unsafe-inline'` + Turnstile）にし、ログイン後の管理画面は nonce つき。また管理画面の CSP に `style-src 'self' 'unsafe-inline'` を足した（UI 部品の style 属性は nonce で許可できないため）。
 
+- **管理画面で作っていないもの**（T14）: アイキャッチ画像の選択（画像管理が Phase 2 のため。`cover_media_id` は常に null で送る）、記事の編集画面からのタグの新規作成（タグ管理の画面で作る。リンクを出している）、プレビュー（Phase 2）。
+
 ## 解決済み
 
 - （なし）
@@ -32,6 +34,12 @@
 - 判断したこと:
 - 次回への申し送り:
 -->
+
+### 2026-12-28 00:18 T14 管理画面（記事・タグ）（[x] 完了）
+- やったこと: ダッシュボード（`/admin`。`?status=` の絞り込み・ページ送り、ステータスのバッジ、予約中は「予約: 日時」、編集・削除・公開ページ・非公開にする・再公開する。削除と公開の切替は確認ダイアログ）、記事の作成・編集（React Hook Form + zod。`schemas/postFormSchema.ts` は Server Action でも使う。公開設定は状態遷移図にある遷移だけ選べる、予約日は選べる最初の日を `min` に、公開日時は JST で入力して UTC で送る、保存ボタンの文言、公開中の記事を非公開・下書きにするときの確認、未保存で離れるときの確認、`updated_at` による楽観ロック、Go の項目つきエラーを項目の下に表示）、タグ管理（追加・その場で編集・削除の確認）、`actions/posts.ts`・`actions/tags.ts`（Cookie のトークンを Go に渡す、Go が認めなければログイン画面へ、成功時に `updateTag`）、`apis/adminPosts.server.ts`・`apis/adminTags.server.ts`。backend: 予約中で絞り込んだ一覧を公開予定日時の早い順にした（設計/03 A-02）。`request.ts` は 409 でも項目（`details`）を返すようにした（slug の重複と別の画面での更新を見分けるため）。
+- 確認: フォームのバリデーションのテスト（スキーマ・画面の表示）、Server Action が設計/08 §3.3 のタグを再検証するテスト（作成: posts・tags、更新: posts・tags・旧 slug・新 slug、ステータス変更: 前後どちらかで表示されていたときだけ、削除: posts・tags・post:slug、タグの作成・更新・削除: tags・posts・post-details、失敗時は再検証しない）、JST の変換・予約で選べる最初の日・slugify・選べるステータスのテスト（全 151 件）。`next start` で、実際のセッション（devseed の管理者で Go にログイン）の Cookie を付けて `/admin`・絞り込み・作成・編集・タグの画面が 200、管理画面の script に nonce が付く。
+- 判断したこと: 上の「要確認」の 3 点。記事の作成に成功したら編集画面へ移る（設計/03 の遷移図どおり）。
+- 次回への申し送り: T15（CI・Workers 向けビルド）。実際のブラウザでの操作は T16 の E2E で確かめる。
 
 ### 2026-12-28 00:12 T13 ログイン画面と proxy（[x] 完了）
 - やったこと: ログイン画面（`(auth)/admin/login`。`useActionState` + Server Action、Turnstile は `@marsidev/react-turnstile`）、`lib/session.ts`（`__Host-session` Cookie: HttpOnly・Secure・SameSite=Lax・Path=/、期限は Go の `expires_at`）、`lib/clientIp.ts`（`CF-Connecting-IP` だけを信じる）、`apis/auth.server.ts`、`schemas/loginSchema.ts`、ログアウト（`actions/auth.ts`）、`lib/auth.ts` の `requireAdmin`（Go の me でセッションを確認、だめならログイン画面へ）、管理画面のレイアウト（サイドメニュー・loading・error）、`proxy.ts`（`/admin/*`: Cookie がなければログイン画面へ、CSP・`X-Robots-Tag: noindex`・`Cache-Control: private, no-store`）、`lib/csp.ts`、`next.config.ts` の headers（公開画面の CSP、nosniff・Referrer-Policy・Permissions-Policy・HSTS）。shadcn/ui の部品（input・label・card・alert・table・badge・alert-dialog など）を追加。

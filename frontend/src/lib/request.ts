@@ -150,7 +150,11 @@ async function toError(
     const code = goCode as ErrorCode;
     return err(code, MESSAGES[code], {
       statusCode: res.status,
-      details: code === "VALIDATION_ERROR" ? goError?.details : undefined,
+      // 入力エラーと重複（409 のうちどの項目が重複したか）は項目を返す。画面で項目の下に出す
+      details:
+        code === "VALIDATION_ERROR" || code === "CONFLICT"
+          ? goError?.details
+          : undefined,
     });
   }
   // 署名の失敗（設定ミス）や 5xx は、画面には「システムエラー」とだけ出し、サーバーのログに残す
