@@ -22,6 +22,7 @@
   - Workers の無料プラン（圧縮後 3MiB、CPU 10ms）に収める。重い処理（Markdown 変換など）は Go 側。Vercel 専用の機能は使わない
 - Backend: Go + Gin。DB は PostgreSQL（本番 Neon、ローカルは Docker）。ライブラリは `設計/07_ディレクトリ構成・開発規約.md` §3
 - ディレクトリ構成: `設計/07_ディレクトリ構成・開発規約.md` §1 に従う
+- ローカル環境: **Docker Compose に統一**し、本番と同じものを動かす（`設計/02` §6.1）。Go は本番と同じ Dockerfile、Next.js は本番相当の確認を workerd（`opennextjs-cloudflare preview`）で行う。Go・Node.js のコマンドは PC で直接実行せず、コンテナの中で実行する
 
 ## コマンド
 
@@ -30,9 +31,11 @@
 | **全チェック（コミット前に必ず通す）** | `scripts/check.sh` |
 | 速いチェック（frontend の build を省く） | `FAST=1 scripts/check.sh` |
 | コミット前チェックの有効化（クローンごとに 1 回） | `git config core.hooksPath .githooks` |
-| ローカル DB | `docker compose up -d`（作成後） |
-| Backend のテスト | `cd backend && go test ./...` |
-| Frontend のテスト | `cd frontend && npm run test` |
+| 開発環境の起動（db・api・web） | `docker compose up -d`（作成後） |
+| 本番相当の起動（api-prod・web-preview） | `docker compose --profile prod up -d`（作成後） |
+| Backend のコマンド | `docker compose run --rm -T api sh -c 'go test ./...'` |
+| Frontend のコマンド | `docker compose run --rm -T --no-deps web sh -c 'npm run test'` |
+| 後片付け | `docker compose down`（DB のデータも消すときは `-v`） |
 
 存在しないディレクトリのチェックは `scripts/check.sh` が飛ばす。新しいチェック（lint など）を足したら `scripts/check.sh` にも足す。
 

@@ -8,23 +8,28 @@
 
 ## 準備
 
-### [ ] T00 開発ツールを入れる（担当: 人）
-- 内容: Go（最新の安定版）を入れる（例: `asdf plugin add golang && asdf install golang latest && asdf set -u golang latest`）。Docker が動くことを確認する
-- 完了条件: `go version` と `docker compose version` が動く
+### [x] T00 Docker が動くことを確認する（担当: 人）
+- 内容: ローカル環境は Docker Compose に統一する（`設計/02` §6.1）。PC に Go・Node.js は入れなくてよい
+- 完了条件: `docker compose version` が動く（2026-12-27 確認済み: Docker 29.10.2 / Compose v5.8.1）
 
 ## Backend（Go）
 
 ### [ ] T01 backend の雛形
 - 依存: T00
-- 参照: `設計/07` §1・§3・§4、`設計/06` §2.1・§4
-- 内容: `go.mod`、Gin のサーバー、`/healthz`、環境変数の読み込み（`internal/config`）、`log/slog` の JSON ログ、`.env.example`（ダミー値）
-- 完了条件: `go run ./cmd/api` で `/healthz` が 200 を返す。config のテストがある
+- 参照: `設計/07` §1・§3・§4・§6、`設計/06` §2.1・§4、`設計/02` §6.1（ローカル環境の方針）
+- 内容:
+  - `go.mod`、Gin のサーバー、`/healthz`、環境変数の読み込み（`internal/config`）、`log/slog` の JSON ログ、`.env.example`（ダミー値）
+  - `backend/Dockerfile`（マルチステージ）: 開発段階（Go のツール + `air` + `golangci-lint`。後で `migrate` も足す）と本番段階（`cmd/api` だけをビルドし、distroless の nonroot で動かす）。Go のバージョンは `go.mod` とそろえる
+  - `backend/.air.toml`、`.dockerignore`
+  - `docker-compose.yml`: `db`（PostgreSQL。Neon と同じメジャーバージョンにする。Neon が未作成で決められないときは最新のメジャーにし、「要確認」に書く）、`api`（開発段階、`./backend` をマウントし作業ディレクトリにする、localhost:8080、PC のユーザーと同じ UID、Go のキャッシュは volume）、`api-prod`（profile `prod`、本番段階のイメージ、localhost:8081）
+  - `scripts/check.sh` は `api` / `web` サービスの中でチェックを実行する前提になっている。サービス名と作業ディレクトリはそれに合わせる
+- 完了条件: `docker compose up -d api` で `localhost:8080/healthz` が 200、`docker compose --profile prod up -d api-prod` で `localhost:8081/healthz` が 200。本番段階のイメージに `apicall` などの確認用コマンドが入っていない。config のテストがある
 
 ### [ ] T02 ローカル DB とマイグレーション
 - 依存: T01
-- 参照: `設計/05`（§8 DDL）、`設計/02` §6
-- 内容: `docker-compose.yml`（PostgreSQL）、`backend/migrations/` に Phase 1 のテーブル（`admin_users`・`admin_sessions`・`login_attempts`・`posts`・`tags`・`post_tags`。Phase 2 の `media`・`contacts`・`contact_blocks` も DDL 通りに作ってよい）、マイグレーションの実行方法
-- 完了条件: 空の DB にマイグレーションの up / down が通る。repository のテストで使える DB の立ち上げ方（testcontainers など）が決まっている
+- 参照: `設計/05`（§8 DDL）、`設計/02` §6・§6.1
+- 内容: `backend/migrations/` に Phase 1 のテーブル（`admin_users`・`admin_sessions`・`login_attempts`・`posts`・`tags`・`post_tags`。Phase 2 の `media`・`contacts`・`contact_blocks` も DDL 通りに作ってよい）、マイグレーションの実行方法（`api` コンテナの中で `migrate` を実行。開発段階のイメージに `migrate` を足す）、テスト用のデータベース（開発用と分ける。`db` の初期化スクリプトで作る）
+- 完了条件: 空の DB にマイグレーションの up / down が通る。repository のテストは compose の `db` のテスト用データベースを使い、`scripts/check.sh`（`api` コンテナの中の `go test`）で動く
 
 ### [ ] T03 HMAC 署名の検証
 - 依存: T01
@@ -72,9 +77,12 @@
 
 ### [ ] T10 frontend の雛形
 - 依存: T00
-- 参照: `設計/07` §1・§3・§5、`設計/08` §1・§9
-- 内容: Next.js 最新安定版（TypeScript、App Router、`src/`）、Tailwind CSS + shadcn/ui、ESLint、Prettier、Vitest、`npm run format:check / lint / typecheck / test / build`、`lib/env.ts`（zod）、`.env.local.example`
-- 完了条件: 上の 5 つのスクリプトがすべて通る
+- 参照: `設計/07` §1・§3・§5、`設計/08` §1・§9、`設計/02` §6.1
+- 内容:
+  - Next.js 最新安定版（TypeScript、App Router、`src/`）、Tailwind CSS + shadcn/ui、ESLint、Prettier、Vitest、`npm run format:check / lint / typecheck / test / build`、`lib/env.ts`（zod）、`.env.local.example`
+  - `frontend/.node-version`、`frontend/Dockerfile`（`.node-version` と同じ Node.js。workerd が動くよう Debian 系のイメージにする。alpine は使わない）
+  - `docker-compose.yml` に `web`（`./frontend` をマウントし作業ディレクトリにする、localhost:3000、`node_modules` は volume、PC のユーザーと同じ UID。Go は `http://api:8080` で呼ぶ）
+- 完了条件: `docker compose up -d web` で `localhost:3000` が表示される。上の 5 つのスクリプトが `scripts/check.sh`（`web` コンテナの中）で通る
 
 ### [ ] T11 Go の呼び出し共通関数（署名付き fetch）
 - 依存: T03, T10
@@ -105,14 +113,14 @@
 ### [ ] T15 CI と Workers 向けビルドのサイズ確認
 - 依存: T10, T08
 - 参照: `設計/07` §1（`.github/workflows/`）、`設計/02` §3.1・§7
-- 内容: `frontend-ci.yml`・`backend-ci.yml`。`@opennextjs/cloudflare` のビルドと圧縮後サイズの確認（2.5MiB で警告、3MiB で失敗）、`wrangler.jsonc`・`open-next.config.ts`
-- 完了条件: ローカルで OpenNext のビルドが通り、サイズを表示できる。ワークフローの YAML が構文エラーなし（デプロイのワークフローはまだ作らない）
+- 内容: `frontend-ci.yml`・`backend-ci.yml`（ローカルと同じ Dockerfile のイメージでチェックする）。`@opennextjs/cloudflare` のビルドと圧縮後サイズの確認（2.5MiB で警告、3MiB で失敗）、`wrangler.jsonc`・`open-next.config.ts`、`.dev.vars.example`。`docker-compose.yml` に `web-preview`（profile `prod`。OpenNext でビルドして `opennextjs-cloudflare preview` で workerd を動かす、localhost:8787、Go は `api-prod` を呼ぶ）
+- 完了条件: コンテナの中で OpenNext のビルドが通り、サイズを表示できる。`docker compose --profile prod up` で `localhost:8787` のトップページが表示される。ワークフローの YAML が構文エラーなし（デプロイのワークフローはまだ作らない）
 
 ### [ ] T16 E2E テスト
 - 依存: T12, T14
 - 参照: `設計/08` §8
-- 内容: Playwright で「ログイン → 記事作成 → 公開 → 公開側に表示 → 削除」と「未ログインで `/admin` → リダイレクト」
-- 完了条件: ローカル（Docker の DB + Go + Next.js）で E2E が通る
+- 内容: Playwright で「ログイン → 記事作成 → 公開 → 公開側に表示 → 削除」と「未ログインで `/admin` → リダイレクト」。Playwright もコンテナで動かす（`docker-compose.yml` に profile `e2e` の `e2e` サービス。公式の Playwright イメージ、`web` と同じネットワークから `localhost:3000` を開く）
+- 完了条件: `docker compose --profile e2e run --rm e2e` で E2E が通る
 
 ### [ ] T17 リリース前チェックリストのうちローカルで確かめられるもの
 - 依存: T16
