@@ -31,7 +31,7 @@
 - 内容: `backend/migrations/` に Phase 1 のテーブル（`admin_users`・`admin_sessions`・`login_attempts`・`posts`・`tags`・`post_tags`。Phase 2 の `media`・`contacts`・`contact_blocks` も DDL 通りに作ってよい）、マイグレーションの実行方法（`api` コンテナの中で `migrate` を実行。開発段階のイメージに `migrate` を足す）、テスト用のデータベース（開発用と分ける。`db` の初期化スクリプトで作る）
 - 完了条件: 空の DB にマイグレーションの up / down が通る。repository のテストは compose の `db` のテスト用データベースを使い、`scripts/check.sh`（`api` コンテナの中の `go test`）で動く
 
-### [ ] T03 HMAC 署名の検証
+### [x] T03 HMAC 署名の検証
 - 依存: T01
 - 参照: `設計/06` §1.1、非公開「セキュリティ設計」§3、`設計/09` §2
 - 内容: `internal/hmacsig`（署名の計算）、`internal/middleware/hmac.go`（検証、新旧 2 つのシークレット、タイムスタンプの期限）、`backend/testdata/hmac_vectors.json`（テストベクタ）

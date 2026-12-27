@@ -1,0 +1,60 @@
+{
+  "_comment": "HMAC 署名のテストベクタ。Go（internal/hmacsig）と Next.js（src/lib/request）のテストで同じファイルを読み、同じ署名になることを確認する。secret はテスト専用のダミー。",
+  "secret": "7465737474657374746573747465737474657374746573747465737474657374",
+  "vectors": [
+    {
+      "name": "GET（クエリなし・本文なし）",
+      "timestamp": "1798380000",
+      "method": "GET",
+      "path": "/api/v1/posts",
+      "body": "",
+      "message": "1798380000\nGET\n/api/v1/posts\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "d639597c35c656c73e0ac366c5056fe046a85b63a851cc9c253622a4d2cf96c6"
+    },
+    {
+      "name": "GET（クエリあり）",
+      "timestamp": "1798380000",
+      "method": "GET",
+      "path": "/api/v1/posts?page=2&tag=go",
+      "body": "",
+      "message": "1798380000\nGET\n/api/v1/posts?page=2&tag=go\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "ff515d31e0cbd875d6ab39e6d9f3cc86bd9fb4e5d38309f8c3dbfa138184808d"
+    },
+    {
+      "name": "POST（JSON の本文）",
+      "timestamp": "1798380000",
+      "method": "POST",
+      "path": "/api/v1/admin/auth/login",
+      "body": "{\"email\":\"admin@example.com\",\"password\":\"p@ss word\",\"totp_code\":\"123456\"}",
+      "message": "1798380000\nPOST\n/api/v1/admin/auth/login\n09926ec3a790bc49eb1d515bc08976fbb5b39493dc445957ee9721d549ecb15c",
+      "signature": "d67444d6c0dbdfeb3f8548ff7e7064fa4e9299af5b45fb636181d0a77f748c07"
+    },
+    {
+      "name": "PUT（日本語の本文）",
+      "timestamp": "1798380000",
+      "method": "PUT",
+      "path": "/api/v1/admin/posts/0b5c7f6e-1d2a-4c3b-9e8f-123456789abc",
+      "body": "{\"title\":\"こんにちは、世界\",\"body_markdown\":\"# 見出し\\n本文\"}",
+      "message": "1798380000\nPUT\n/api/v1/admin/posts/0b5c7f6e-1d2a-4c3b-9e8f-123456789abc\ne8945a290b0618abbcbe7edb2961774e64f3a518421eba2de80eb9d873d34cab",
+      "signature": "25b208905aca6dc2eda80b86bedc98eb5c2c6db5254f0e2b4109d7df53dcf7d5"
+    },
+    {
+      "name": "PATCH（エンコードされたパス）",
+      "timestamp": "1798380000",
+      "method": "PATCH",
+      "path": "/api/v1/posts/hello-world?q=%E3%81%82",
+      "body": "{\"status\":\"private\"}",
+      "message": "1798380000\nPATCH\n/api/v1/posts/hello-world?q=%E3%81%82\n2cf56ef1366e46e81c5b9d4172cd26b72db5eb9a8b0d7624dee269e43cfe8eff",
+      "signature": "893cdf0c47e4271e9e15cf13e960f79e5ee2d0d21a0add47635edefa8ac48492"
+    },
+    {
+      "name": "DELETE（本文なし）",
+      "timestamp": "1798380000",
+      "method": "DELETE",
+      "path": "/api/v1/admin/tags/1",
+      "body": "",
+      "message": "1798380000\nDELETE\n/api/v1/admin/tags/1\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "444837e9b1c5e1379c54a101665b553ece880f616de00eb680ccb5bcfde572d9"
+    }
+  ]
+}

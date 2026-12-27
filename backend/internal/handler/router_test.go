@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/72-mikan/72mican_blog/backend/internal/apierror"
 	"github.com/72-mikan/72mican_blog/backend/internal/config"
 )
 
@@ -48,12 +49,12 @@ func TestNotFound_ReturnsErrorFormat(t *testing.T) {
 			t.Errorf("%s %s: status = %d, want 404", tc.method, tc.path, w.Code)
 			continue
 		}
-		var body ErrorResponse
+		var body apierror.ErrorResponse
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatalf("invalid JSON: %v", err)
 		}
-		if body.Error.Code != CodeNotFound {
-			t.Errorf("code = %q, want %q", body.Error.Code, CodeNotFound)
+		if body.Error.Code != apierror.CodeNotFound {
+			t.Errorf("code = %q, want %q", body.Error.Code, apierror.CodeNotFound)
 		}
 	}
 }

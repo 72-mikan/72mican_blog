@@ -20,6 +20,12 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-28 00:05 T03 HMAC 署名の検証（[x] 完了）
+- やったこと: `internal/hmacsig`（署名対象の組み立て・署名・定数時間の検証・タイムスタンプの確認）、`middleware/hmac.go`（`/api/v1` に適用）、`middleware/bodylimit.go`（1MB を超えたら 413）、`backend/testdata/hmac_vectors.json`（テストベクタ 6 件。Go とは別に Python の標準ライブラリで計算した値）。エラーレスポンスを `internal/apierror` に移した（middleware と handler の両方から使うため）。
+- 確認: テストベクタと同じ署名になる。正しい署名・旧シークレット（ローテーション中）は通る。署名なし・誤った鍵・期限切れ・未来すぎる・クエリ／メソッド／本文の改ざん・hex でない署名は 401 で、理由は返さない。本文が大きすぎると 413（Content-Length がなくても止まる）。
+- 判断したこと: 鍵はシークレットの文字列（hex）をデコードせずに使う（Next.js 側は TextEncoder で文字列のまま鍵にするため、両側でそろえる）。検証はどの鍵で一致したかを時間で漏らさないよう、すべての鍵で計算する。
+- 次回への申し送り: T11（Next.js の署名）は `backend/testdata/hmac_vectors.json` を読んで同じ署名になることを確認する。
+
 ### 2026-12-27 23:45 T02 ローカル DB とマイグレーション（[x] 完了）
 - やったこと: `backend/migrations/000001_init.{up,down}.sql`（`設計/05` §8 の DDL。Phase 2 のテーブルも含む）、`migrations.go`（SQL の埋め込み）、`backend/localdb/init.sh`（ローカルの `blog_api` ロールを作る）、`scripts/migrate.sh`（`api` コンテナの中の migrate で up / down / version）、`internal/testutil`（テストごとに使い捨てのデータベースを作ってマイグレーションする）。開発段階のイメージに migrate v4.20.1 を追加。
 - 確認: up → down → up が通るテスト、`blog_api` で DML はできて DDL（CREATE / DROP / ALTER、public への作成）はできないテスト、制約（メールの小文字、スラッグの形式、公開日時の必須、ステータス）と `updated_at` のトリガーのテスト。`scripts/migrate.sh up` で開発用の DB に 9 テーブルができた。

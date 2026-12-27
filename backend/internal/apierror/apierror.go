@@ -1,5 +1,6 @@
-// Package handler は HTTP の入出力だけを扱う（設計/07 §2）。
-package handler
+// Package apierror は API のエラーレスポンス（設計/06 §1.2）。
+// handler と middleware の両方から使う。
+package apierror
 
 import "github.com/gin-gonic/gin"
 
@@ -34,7 +35,7 @@ type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
 }
 
-// AbortWithError はエラーレスポンスを返して処理を止める。
-func AbortWithError(c *gin.Context, status int, code, message string, details ...FieldError) {
+// Abort はエラーレスポンスを返して処理を止める。
+func Abort(c *gin.Context, status int, code, message string, details ...FieldError) {
 	c.AbortWithStatusJSON(status, ErrorResponse{Error: ErrorBody{Code: code, Message: message, Details: details}})
 }
