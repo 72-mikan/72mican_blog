@@ -37,6 +37,12 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-28 00:29 T16 E2E テスト（[x] 完了）
+- やったこと: Playwright（`frontend/playwright.config.ts`・`frontend/e2e/`）。`auth.setup.ts` で 1 回だけログインして `storageState` を使い回す（認証コードは `SEED_ADMIN_TOTP_SECRET` から計算。Turnstile はテスト用キー）。`post-lifecycle.spec.ts`: 下書きで作成 → 公開側に出ないこと → 今すぐ公開 → 一覧と記事ページに表示 → 削除（確認ダイアログ）→ 公開側から消える。`redirect.spec.ts`: 未ログインで `/admin`・`/admin/posts/new` → `/admin/login`。compose に profile `e2e` の `e2e-seed`（devseed で管理者とサンプル記事を用意し、認証コードの使用記録とログインの失敗記録を消す）と `e2e`（公式イメージ v1.66.1、`network_mode: service:web` で `localhost:3000` を開く）。CLAUDE.md のコマンド表に追記。
+- 確認: `docker compose --profile e2e run --rm e2e` で 4 件が通る（続けて 2 回実行しても通る）。`scripts/check.sh` が通る。
+- 判断したこと: 開発サーバー（next dev）は `notFound()` でもステータス 200 を返すことがあるので、E2E では「ページが見つかりません」の表示で確かめる（本番のビルドで 404 になることは T12・T15 で `next start`・workerd で確認済み）。E2E は CI には入れていない（DB・Go・Next.js を全部起動する必要があるため。必要なら後で追加する）。
+- 次回への申し送り: T17（リリース前チェックリストのうちローカルで確かめられるもの）。
+
 ### 2026-12-28 00:24 T15 CI と Workers 向けビルドのサイズ確認（[x] 完了）
 - やったこと: `open-next.config.ts`・`wrangler.jsonc`・`.dev.vars.example`、`npm run build:worker`（OpenNext のビルド）・`npm run size:worker`（`scripts/check-worker-size.mjs`。wrangler の dry-run の出力を gzip して測る。2.5MiB で警告、3MiB で失敗）・`npm run preview`。compose の `web-preview`（profile `prod`、OpenNext でビルドして workerd で動かす、localhost:8787、Go は `api-prod`）。`frontend/Dockerfile` に CA 証明書を追加（workerd が HTTPS で外に接続するため）。`.github/workflows/backend-ci.yml`（`CHECK_ONLY=backend scripts/check.sh`、govulncheck、本番のイメージのビルド）・`frontend-ci.yml`（`CHECK_ONLY=frontend scripts/check.sh`、OpenNext のビルドとサイズ）。`scripts/check.sh` に `CHECK_ONLY`（backend / frontend だけ）と、コンテナに UID・GID を渡す処理を追加。
 - 確認: コンテナの中で OpenNext のビルドが通り、圧縮後 1.34 MiB（上限 3 MiB）。`docker compose --profile prod up` で `localhost:8787` のトップページ・記事・タグが 200、存在しない記事が 404、`/admin` → `/admin/login`（`proxy.ts` が OpenNext 上でも動く）、`/page/1` → `/`。actionlint でワークフローの YAML にエラーなし。

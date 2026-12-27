@@ -35,6 +35,7 @@
 | 本番相当も起動（開発用の db・api・web に加えて api-prod・web-preview） | `docker compose --profile prod up -d`（作成後） |
 | Backend のコマンド | `docker compose run --rm -T api sh -c 'go test ./...'` |
 | Frontend のコマンド | `docker compose run --rm -T --no-deps web sh -c 'npm run test'` |
+| E2E（Playwright。devseed の管理者でログインする） | `docker compose --profile e2e run --rm e2e` |
 | 後片付け | `docker compose down`（DB のデータも消すときは `-v`） |
 
 存在しないディレクトリのチェックは `scripts/check.sh` が飛ばす。新しいチェック（lint など）を足したら `scripts/check.sh` にも足す。

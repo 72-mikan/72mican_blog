@@ -8,3 +8,5 @@ test-results
 package-lock.json
 next-env.d.ts
 AGENTS.md
+test-results
+playwright/.auth

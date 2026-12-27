@@ -116,7 +116,7 @@
 - 内容: `frontend-ci.yml`・`backend-ci.yml`（ローカルと同じ Dockerfile のイメージでチェックする）。`@opennextjs/cloudflare` のビルドと圧縮後サイズの確認（2.5MiB で警告、3MiB で失敗）、`wrangler.jsonc`・`open-next.config.ts`、`.dev.vars.example`。`docker-compose.yml` に `web-preview`（profile `prod`。OpenNext でビルドして `opennextjs-cloudflare preview` で workerd を動かす、localhost:8787、Go は `api-prod` を呼ぶ）
 - 完了条件: コンテナの中で OpenNext のビルドが通り、サイズを表示できる。`docker compose --profile prod up` で `localhost:8787` のトップページが表示される。ワークフローの YAML が構文エラーなし（デプロイのワークフローはまだ作らない）
 
-### [ ] T16 E2E テスト
+### [x] T16 E2E テスト
 - 依存: T12, T14
 - 参照: `設計/08` §8
 - 内容: Playwright で「ログイン → 記事作成 → 公開 → 公開側に表示 → 削除」と「未ログインで `/admin` → リダイレクト」。Playwright もコンテナで動かす（`docker-compose.yml` に profile `e2e` の `e2e` サービス。公式の Playwright イメージ、`web` と同じネットワークから `localhost:3000` を開く）

@@ -134,6 +134,55 @@ services:
     depends_on:
       - api-prod
 
+  # E2E の前準備: ローカル用の管理者とサンプル記事を作る（cmd/devseed。管理者の認証コードの使用記録とログインの失敗記録も消す）
+  e2e-seed:
+    profiles: ["e2e"]
+    build:
+      context: ./backend
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    environment:
+      <<: *backend-env
+      APP_ENV: development
+    env_file:
+      - path: ./backend/.env
+        required: false
+    volumes:
+      - ./backend:/app
+      - go-cache:/cache
+    command: ["go", "run", "./cmd/devseed", "-posts"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # E2E（Playwright）: docker compose --profile e2e run --rm e2e
+  # web と同じネットワークから http://localhost:3000 を開く。@playwright/test とイメージのバージョンはそろえる
+  e2e:
+    profiles: ["e2e"]
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    network_mode: "service:web"
+    ipc: host
+    environment:
+      HOME: /tmp
+      CI: "${CI:-}"
+      E2E_BASE_URL: http://localhost:3000
+    env_file:
+      # ログインに使う管理者（SEED_ADMIN_EMAIL・SEED_ADMIN_PASSWORD・SEED_ADMIN_TOTP_SECRET）
+      - path: ./backend/.env
+        required: false
+    volumes:
+      - ./frontend:/app
+      - web-node-modules:/app/node_modules
+    command: ["npx", "playwright", "test"]
+    depends_on:
+      web:
+        condition: service_started
+      e2e-seed:
+        condition: service_completed_successfully
+
 volumes:
   db-data:
   go-cache:
