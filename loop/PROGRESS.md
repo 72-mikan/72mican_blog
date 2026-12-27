@@ -22,6 +22,8 @@
 
 - **管理画面で作っていないもの**（T14）: アイキャッチ画像の選択（画像管理が Phase 2 のため。`cover_media_id` は常に null で送る）、記事の編集画面からのタグの新規作成（タグ管理の画面で作る。リンクを出している）、プレビュー（Phase 2）。
 
+- **OpenNext のキャッシュの保存先**（T15）: ページ・データは R2、キャッシュタグは D1、時間での再検証は Durable Objects のキュー（OpenNext の標準の組み合わせ）にした（`frontend/open-next.config.ts`・`wrangler.jsonc`）。デプロイの準備（T18）で R2 のバケット `blog-72mican-opennext-cache` と D1 のデータベース `blog-72mican-tag-cache` を作り、`wrangler.jsonc` の `database_id` を置き換える必要がある。Worker の名前は仮に `blog-72mican` にした。
+
 ## 解決済み
 
 - （なし）
@@ -34,6 +36,12 @@
 - 判断したこと:
 - 次回への申し送り:
 -->
+
+### 2026-12-28 00:24 T15 CI と Workers 向けビルドのサイズ確認（[x] 完了）
+- やったこと: `open-next.config.ts`・`wrangler.jsonc`・`.dev.vars.example`、`npm run build:worker`（OpenNext のビルド）・`npm run size:worker`（`scripts/check-worker-size.mjs`。wrangler の dry-run の出力を gzip して測る。2.5MiB で警告、3MiB で失敗）・`npm run preview`。compose の `web-preview`（profile `prod`、OpenNext でビルドして workerd で動かす、localhost:8787、Go は `api-prod`）。`frontend/Dockerfile` に CA 証明書を追加（workerd が HTTPS で外に接続するため）。`.github/workflows/backend-ci.yml`（`CHECK_ONLY=backend scripts/check.sh`、govulncheck、本番のイメージのビルド）・`frontend-ci.yml`（`CHECK_ONLY=frontend scripts/check.sh`、OpenNext のビルドとサイズ）。`scripts/check.sh` に `CHECK_ONLY`（backend / frontend だけ）と、コンテナに UID・GID を渡す処理を追加。
+- 確認: コンテナの中で OpenNext のビルドが通り、圧縮後 1.34 MiB（上限 3 MiB）。`docker compose --profile prod up` で `localhost:8787` のトップページ・記事・タグが 200、存在しない記事が 404、`/admin` → `/admin/login`（`proxy.ts` が OpenNext 上でも動く）、`/page/1` → `/`。actionlint でワークフローの YAML にエラーなし。
+- 判断したこと: CI はローカルと同じ `scripts/check.sh` をそのまま使う（ローカルと CI でチェックがずれないように）。デプロイのワークフローはまだ作らない。
+- 次回への申し送り: T16（E2E）。`web` と同じネットワークから Playwright を動かす。ログインには devseed の管理者を使い、TOTP の秘密の値からコードを計算する。
 
 ### 2026-12-28 00:18 T14 管理画面（記事・タグ）（[x] 完了）
 - やったこと: ダッシュボード（`/admin`。`?status=` の絞り込み・ページ送り、ステータスのバッジ、予約中は「予約: 日時」、編集・削除・公開ページ・非公開にする・再公開する。削除と公開の切替は確認ダイアログ）、記事の作成・編集（React Hook Form + zod。`schemas/postFormSchema.ts` は Server Action でも使う。公開設定は状態遷移図にある遷移だけ選べる、予約日は選べる最初の日を `min` に、公開日時は JST で入力して UTC で送る、保存ボタンの文言、公開中の記事を非公開・下書きにするときの確認、未保存で離れるときの確認、`updated_at` による楽観ロック、Go の項目つきエラーを項目の下に表示）、タグ管理（追加・その場で編集・削除の確認）、`actions/posts.ts`・`actions/tags.ts`（Cookie のトークンを Go に渡す、Go が認めなければログイン画面へ、成功時に `updateTag`）、`apis/adminPosts.server.ts`・`apis/adminTags.server.ts`。backend: 予約中で絞り込んだ一覧を公開予定日時の早い順にした（設計/03 A-02）。`request.ts` は 409 でも項目（`details`）を返すようにした（slug の重複と別の画面での更新を見分けるため）。

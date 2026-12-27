@@ -1,0 +1,53 @@
+# backend のチェック（設計/07 §1）。ローカルと同じ Dockerfile のイメージ・同じ scripts/check.sh で確かめる。
+# デプロイ（Cloud Run）のワークフローはまだ作らない（loop/TASKS.md T18 の後）。
+name: backend-ci
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "docker-compose.yml"
+      - "scripts/check.sh"
+      - ".github/workflows/backend-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "docker-compose.yml"
+      - "scripts/check.sh"
+      - ".github/workflows/backend-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: コンテナを PC（ランナー）のユーザーで動かす
+        run: |
+          echo "UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: イメージを作る
+        run: docker compose build api
+
+      - name: gofmt / go vet / go test / golangci-lint
+        run: CHECK_ONLY=backend scripts/check.sh
+
+      - name: govulncheck（既知の脆弱性）
+        run: docker compose --progress quiet run --rm -T --no-deps api sh -c 'go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...'
+
+      - name: 本番のイメージが作れる
+        run: docker compose --profile prod build api-prod
+
+      - name: 後片付け
+        if: always()
+        run: docker compose --profile prod down -v

@@ -1,0 +1,54 @@
+// Cloudflare Workers の設定（OpenNext）。本番の秘密の値（API_HMAC_SECRET・CRON_SECRET）はここに書かず、
+// Workers のシークレットに設定する。ローカルの preview は .dev.vars を読む（.dev.vars.example を参照）。
+// アカウント・バケット・データベースの作成とデプロイは人が行う（loop/TASKS.md T18）。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blog-72mican",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      // 自分自身への参照（OpenNext のキャッシュの再検証に使う）。name と同じにする
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "blog-72mican",
+    },
+  ],
+  "r2_buckets": [
+    {
+      // ページ・データのキャッシュ
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "blog-72mican-opennext-cache",
+    },
+  ],
+  "d1_databases": [
+    {
+      // キャッシュタグの管理。database_id はデプロイの準備（T18）で作ったものに置き換える
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "blog-72mican-tag-cache",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        // 時間での再検証のキュー
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DOQueueHandler"],
+    },
+  ],
+  "observability": {
+    "enabled": true,
+  },
+}

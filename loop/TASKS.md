@@ -110,7 +110,7 @@
 
 ## 仕上げ
 
-### [ ] T15 CI と Workers 向けビルドのサイズ確認
+### [x] T15 CI と Workers 向けビルドのサイズ確認
 - 依存: T10, T08
 - 参照: `設計/07` §1（`.github/workflows/`）、`設計/02` §3.1・§7
 - 内容: `frontend-ci.yml`・`backend-ci.yml`（ローカルと同じ Dockerfile のイメージでチェックする）。`@opennextjs/cloudflare` のビルドと圧縮後サイズの確認（2.5MiB で警告、3MiB で失敗）、`wrangler.jsonc`・`open-next.config.ts`、`.dev.vars.example`。`docker-compose.yml` に `web-preview`（profile `prod`。OpenNext でビルドして `opennextjs-cloudflare preview` で workerd を動かす、localhost:8787、Go は `api-prod` を呼ぶ）

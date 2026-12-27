@@ -1,0 +1,53 @@
+# frontend のチェック（設計/07 §1・§5）。ローカルと同じ Dockerfile のイメージ・同じ scripts/check.sh で確かめ、
+# Workers 向けビルド（OpenNext）の圧縮後のサイズを測る（2.5MiB で警告、3MiB で失敗）。
+# デプロイは Cloudflare の Workers Builds が行う（設計/02 §7）ので、ここではしない。
+name: frontend-ci
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "backend/testdata/**"
+      - "docker-compose.yml"
+      - "scripts/check.sh"
+      - ".github/workflows/frontend-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "backend/testdata/**"
+      - "docker-compose.yml"
+      - "scripts/check.sh"
+      - ".github/workflows/frontend-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: コンテナを PC（ランナー）のユーザーで動かす
+        run: |
+          echo "UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: イメージを作る
+        run: docker compose build web
+
+      - name: format / lint / typecheck / test / build
+        run: CHECK_ONLY=frontend scripts/check.sh
+
+      - name: Workers 向けビルド（OpenNext）と圧縮後のサイズ
+        run: docker compose --progress quiet run --rm -T --no-deps web sh -c 'npm run build:worker && npm run size:worker'
+
+      - name: 後片付け
+        if: always()
+        run: docker compose down -v

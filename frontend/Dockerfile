@@ -3,6 +3,11 @@
 ARG NODE_VERSION=26.15.1
 FROM node:${NODE_VERSION}-trixie-slim AS dev
 
+# workerd（opennextjs-cloudflare preview）が外部（Turnstile など）に HTTPS で接続するために CA 証明書が要る
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 # node_modules・npm のキャッシュは compose の volume に置く。PC のユーザー（UID）で書けるようにしておく
 RUN mkdir -p /app/node_modules /cache/npm /cache/next \

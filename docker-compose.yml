@@ -104,6 +104,36 @@ services:
     depends_on:
       - api
 
+  # 本番相当の Next.js（http://localhost:8787）。OpenNext でビルドし、workerd（Cloudflare Workers と同じ実行環境）で動かす。
+  # Go は本番と同じイメージの api-prod を呼ぶ。秘密の値は frontend/.dev.vars（.dev.vars.example を参照）
+  web-preview:
+    profiles: ["prod"]
+    build:
+      context: ./frontend
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - web-node-modules:/app/node_modules
+      - web-cache:/cache
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+    env_file:
+      # NEXT_PUBLIC_ の値はビルド時に埋め込まれる
+      - path: ./frontend/.env.local
+        required: false
+    command:
+      - sh
+      - -c
+      - >-
+        [ -f node_modules/.package-lock.json ] || npm ci;
+        npm run build:worker && exec npx opennextjs-cloudflare preview --ip 0.0.0.0 --port 8787
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      - api-prod
+
 volumes:
   db-data:
   go-cache:

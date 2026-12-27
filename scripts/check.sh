@@ -3,7 +3,13 @@
 # 存在しないディレクトリのチェックは飛ばす。
 # 使い方: scripts/check.sh        （全部）
 #         FAST=1 scripts/check.sh （frontend の build を省く）
+#         CHECK_ONLY=backend scripts/check.sh （backend だけ。frontend も同じ。CI で使う）
 set -uo pipefail
+
+# コンテナは PC のユーザーと同じ UID・GID で動かす（docker-compose.yml の user。作るファイルの持ち主をそろえる）
+export UID
+export GID="${GID:-$(id -g)}"
+only="${CHECK_ONLY:-}"
 
 cd "$(dirname "$0")/.."
 
@@ -40,7 +46,9 @@ in_api() { docker compose --progress quiet run --rm -T api sh -c "$1"; }
 in_web() { docker compose --progress quiet run --rm -T --no-deps web sh -c "$1"; }
 
 # --- backend（Go） ---
-if [[ -f backend/go.mod ]]; then
+if [[ "${only}" == "frontend" ]]; then
+  echo "--- CHECK_ONLY=frontend なので backend のチェックを飛ばします"
+elif [[ -f backend/go.mod ]]; then
   if compose_ok; then
     step "backend: gofmt" in_api 'out=$(gofmt -l .); if [ -n "$out" ]; then echo "gofmt が必要なファイル:"; echo "$out"; exit 1; fi'
     step "backend: go vet" in_api 'go vet ./...'
@@ -54,7 +62,9 @@ else
 fi
 
 # --- frontend（Next.js） ---
-if [[ -f frontend/package.json ]]; then
+if [[ "${only}" == "backend" ]]; then
+  echo "--- CHECK_ONLY=backend なので frontend のチェックを飛ばします"
+elif [[ -f frontend/package.json ]]; then
   if compose_ok; then
     # node_modules は volume にあるので、package-lock.json が更新されたら入れ直す
     step "frontend: npm ci（package-lock.json が更新されたときだけ）" in_web '[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci'
