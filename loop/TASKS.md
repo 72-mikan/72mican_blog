@@ -25,7 +25,7 @@
   - `scripts/check.sh` は `api` / `web` サービスの中でチェックを実行する前提になっている。サービス名と作業ディレクトリはそれに合わせる
 - 完了条件: `docker compose up -d api` で `localhost:8080/healthz` が 200、`docker compose --profile prod up -d api-prod` で `localhost:8081/healthz` が 200。本番段階のイメージに `apicall` などの確認用コマンドが入っていない。config のテストがある
 
-### [ ] T02 ローカル DB とマイグレーション
+### [x] T02 ローカル DB とマイグレーション
 - 依存: T01
 - 参照: `設計/05`（§8 DDL）、`設計/02` §6・§6.1
 - 内容: `backend/migrations/` に Phase 1 のテーブル（`admin_users`・`admin_sessions`・`login_attempts`・`posts`・`tags`・`post_tags`。Phase 2 の `media`・`contacts`・`contact_blocks` も DDL 通りに作ってよい）、マイグレーションの実行方法（`api` コンテナの中で `migrate` を実行。開発段階のイメージに `migrate` を足す）、テスト用のデータベース（開発用と分ける。`db` の初期化スクリプトで作る）

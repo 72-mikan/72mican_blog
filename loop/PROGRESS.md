@@ -20,6 +20,16 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-27 23:45 T02 ローカル DB とマイグレーション（[x] 完了）
+- やったこと: `backend/migrations/000001_init.{up,down}.sql`（`設計/05` §8 の DDL。Phase 2 のテーブルも含む）、`migrations.go`（SQL の埋め込み）、`backend/localdb/init.sh`（ローカルの `blog_api` ロールを作る）、`scripts/migrate.sh`（`api` コンテナの中の migrate で up / down / version）、`internal/testutil`（テストごとに使い捨てのデータベースを作ってマイグレーションする）。開発段階のイメージに migrate v4.20.1 を追加。
+- 確認: up → down → up が通るテスト、`blog_api` で DML はできて DDL（CREATE / DROP / ALTER、public への作成）はできないテスト、制約（メールの小文字、スラッグの形式、公開日時の必須、ステータス）と `updated_at` のトリガーのテスト。`scripts/migrate.sh up` で開発用の DB に 9 テーブルができた。
+- 判断したこと:
+  - 本番と同じく、アプリは `blog_api`（DML のみ）、マイグレーションは所有者ロールで実行する。ローカルの接続文字列は compose に書く（ローカル専用の値）。
+  - repository のテストは compose の `db` に、テストごとの使い捨てデータベース（`test_<ランダム>`）を作って使う。開発用の `blog` とは分かれ、テストを並列に動かしてもぶつからない。`TEST_DATABASE_URL` がなければ DB のテストは飛ばす（`scripts/check.sh` では必ず設定される）。
+  - Go のキャッシュ（`GOPATH`）を volume の `/cache/go` に置いた（PC のユーザーの UID で書けるように）。
+  - `scripts/check.sh` の `docker compose` の進行表示を消した（`--progress quiet`）。
+- 次回への申し送り: 既存の DB の volume は `blog_api` ロールがない状態で作られていることがある。その場合は `docker compose down -v` で作り直す。
+
 ### 2026-12-27 23:20 T01 backend の雛形（[x] 完了）
 - やったこと: `go.mod`（Go 1.27）、Gin のサーバー（`/healthz`、存在しないパスは 404 のエラー形式、終了シグナルで正常に止まる）、`internal/config`（環境変数の読み込みと検証）、`log/slog` の JSON ログ（リクエスト ID、クエリ文字列は書かない）、`.env.example`、`backend/Dockerfile`（dev / build / runtime）、`.air.toml`、`.golangci.yml`、`docker-compose.yml`（db・api・api-prod）。
 - 確認: `docker compose up -d api` → `localhost:8080/healthz` 200、`docker compose --profile prod up -d api-prod` → `localhost:8081/healthz` 200。本番イメージは約 17MB、中身は `/api` だけ。`scripts/check.sh` がコンテナの中で 5 件すべて通った。

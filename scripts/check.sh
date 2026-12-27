@@ -36,8 +36,8 @@ compose_ok() {
   fi
 }
 # api / web コンテナの中でコマンドを実行する（作業ディレクトリはそれぞれ backend / frontend のソース）
-in_api() { docker compose run --rm -T api sh -c "$1"; }
-in_web() { docker compose run --rm -T --no-deps web sh -c "$1"; }
+in_api() { docker compose --progress quiet run --rm -T api sh -c "$1"; }
+in_web() { docker compose --progress quiet run --rm -T --no-deps web sh -c "$1"; }
 
 # --- backend（Go） ---
 if [[ -f backend/go.mod ]]; then

@@ -7,7 +7,8 @@ name: 72mican_blog
 
 x-backend-env: &backend-env
   # ローカル専用の DB（本番は Neon。sslmode=require の接続文字列を Secret Manager に置く）
-  DATABASE_URL: postgres://blog:blog@db:5432/blog?sslmode=disable
+  # アプリは DML だけができる blog_api ロールで接続する（設計/05 §8）
+  DATABASE_URL: postgres://blog_api:blog_api@db:5432/blog?sslmode=disable
 
 services:
   db:
@@ -17,10 +18,14 @@ services:
       POSTGRES_USER: blog
       POSTGRES_PASSWORD: blog
       POSTGRES_DB: blog
+      # backend/localdb/init.sh が作る blog_api ロールのパスワード（ローカル専用）
+      BLOG_API_PASSWORD: blog_api
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql
+      # データが空のときに 1 回だけ実行される（blog_api ロールを作る）
+      - ./backend/localdb/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U blog -d blog"]
       interval: 2s
@@ -37,6 +42,11 @@ services:
     environment:
       <<: *backend-env
       APP_ENV: development
+      # マイグレーション用（テーブルの所有者ロール。scripts/migrate.sh で使う）
+      MIGRATE_DATABASE_URL: postgres://blog:blog@db:5432/blog?sslmode=disable
+      # テスト用: テストごとに使い捨てのデータベースを作る（開発用の blog とは分ける）
+      TEST_DATABASE_URL: postgres://blog:blog@db:5432/postgres?sslmode=disable
+      TEST_APP_DATABASE_URL: postgres://blog_api:blog_api@db:5432/postgres?sslmode=disable
     env_file:
       - path: ./backend/.env
         required: false
