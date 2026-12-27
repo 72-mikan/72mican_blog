@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # 自律開発ループ: Claude Code を 1 回 1 タスクで繰り返し実行する。
 # 使い方: scripts/loop.sh [最大回数（既定 5）]
+#         LOOP_RESUME=1 scripts/loop.sh  （チェックが通らずに止まった作業の続きから再開）
 # 止め方: Ctrl+C、または別のターミナルで `touch loop/STOP`
 #
 # - main ブランチでは動かない（作業ブランチで実行する）
 # - 各回の出力は loop/logs/ に保存する（Git には入れない）
 # - 各回の最後に作業ブランチを push し、PR がなければ作る。マージは人がする
+# - チェック（テスト）が通らなかった回は <<LOOP_RETRY>> で終わり、次の回が続きから直す。
+#   同じ問題で続けて LOOP_MAX_RETRY 回（既定 3）通らなければ、人の確認のため止める
 # - デプロイはしない
 set -uo pipefail
 
@@ -13,6 +16,8 @@ cd "$(dirname "$0")/.."
 
 max="${1:-5}"
 per_run_timeout="${LOOP_TIMEOUT:-45m}"
+max_retry="${LOOP_MAX_RETRY:-3}"
+retry=0
 doc_dir="../72mican_blog_doc"
 
 branch=$(git branch --show-current)
@@ -21,13 +26,18 @@ if [[ "${branch}" == "main" || -z "${branch}" ]]; then
   echo "  git switch -c feature/phase1"
   exit 1
 fi
-if [[ -n "$(git status --porcelain)" ]]; then
+if [[ -n "$(git status --porcelain)" && "${LOOP_RESUME:-0}" != "1" ]]; then
   echo "コミットしていない変更があります。コミットするか退避してから実行してください。"
+  echo "チェックが通らずに止まった作業の続きをループに直させるときは: LOOP_RESUME=1 scripts/loop.sh"
   exit 1
 fi
 if [[ "$(git config core.hooksPath)" != ".githooks" ]]; then
   echo "コミット前チェックが有効になっていません。次を実行してください:"
   echo "  git config core.hooksPath .githooks"
+  exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker が動いていません。Docker を起動してから実行してください（チェックはコンテナの中で実行します）。"
   exit 1
 fi
 if ! command -v claude >/dev/null 2>&1; then
@@ -74,9 +84,16 @@ for ((i = 1; i <= max; i++)); do
     echo "claude が終了コード ${status} で終わったので止めます。"; exit 1
   fi
 
-  last=$(grep -oE '<<LOOP_(CONTINUE|BLOCKED|DONE)>>' "${log}" | tail -1)
+  last=$(grep -oE '<<LOOP_(CONTINUE|RETRY|BLOCKED|DONE)>>' "${log}" | tail -1)
   case "${last}" in
-    "<<LOOP_CONTINUE>>") ;;
+    "<<LOOP_CONTINUE>>") retry=0 ;;
+    "<<LOOP_RETRY>>")
+      retry=$((retry + 1))
+      if (( retry >= max_retry )); then
+        echo "チェックが ${retry} 回続けて通りませんでした。人の確認のため止めます（変更はコミットせずに残しています。loop/PROGRESS.md を見てください）。"; exit 2
+      fi
+      echo "チェックが通っていないので、次の回で続きから直します（${retry}/${max_retry}）。"
+      continue ;;
     "<<LOOP_DONE>>") echo "すべてのタスクが完了しました。"; exit 0 ;;
     "<<LOOP_BLOCKED>>") echo "人の対応が必要です。loop/PROGRESS.md の「要確認」を見てください。"; exit 2 ;;
     *) echo "終わりの合図が見つからないので止めます。ログを確認してください。"; exit 1 ;;

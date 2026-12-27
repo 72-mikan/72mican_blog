@@ -20,5 +20,6 @@
 -->
 
 ### 2026-12-27 ループの準備
-- `CLAUDE.md`、`loop/`、`scripts/check.sh`、`scripts/loop.sh`、`.claude/settings.json` を用意した。
-- 次回への申し送り: T00（人の作業: Go のインストール）が終わってからループを始める。
+- `CLAUDE.md`、`loop/`、`scripts/check.sh`、`scripts/loop.sh`、`.githooks/pre-commit`、`.claude/settings.json`（ループが確認なしで使ってよいコマンドと禁止するコマンド）を用意した。
+- ローカル環境は Docker Compose に統一する（`設計/02` §6.1）。T00（Docker の確認）は完了。
+- 次回への申し送り: T01 から始める。最初の T01 で `docker-compose.yml` と `backend/Dockerfile` を作るまでは、Go のチェックはコンテナで動かない（`scripts/check.sh` は `backend/go.mod` と `docker-compose.yml` をそろえて作る前提）。

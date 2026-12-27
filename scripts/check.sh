@@ -56,7 +56,8 @@ fi
 # --- frontend（Next.js） ---
 if [[ -f frontend/package.json ]]; then
   if compose_ok; then
-    step "frontend: npm ci（node_modules がないときだけ）" in_web '[ -d node_modules/.bin ] || npm ci'
+    # node_modules は volume にあるので、package-lock.json が更新されたら入れ直す
+    step "frontend: npm ci（package-lock.json が更新されたときだけ）" in_web '[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci'
     for s in format:check lint typecheck test; do
       step "frontend: npm run ${s}" in_web "npm run ${s}"
     done
