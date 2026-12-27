@@ -25,6 +25,15 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-27 23:45 T09 ローカル確認用コマンド（[x] 完了）
+- やったこと: `cmd/apicall`（`internal/hmacsig` で署名して localhost の API を呼ぶ）。`-d`（`@ファイル` は 1 バイトも変えずに送る）・`-ip`・`-token`・`-v`。ログインに成功したらトークンを `.apicall_session`（0600）に保存し、次から `Authorization` に付ける。ログアウトで消す。見本の本文 `testdata/post.json`。
+- 確認: 送り先の確認（localhost・127.0.0.1・::1 だけ。`localhost.example.com`・`127.0.0.2`・`api`・ユーザー情報つき・パスつきは拒否）、localhost 以外なら何も送らずに止まる、`APP_ENV=production` では動かない、テスト用サーバーで署名が検証を通る・本文が変わらない・トークンの保存と送信と削除、`-v` でもトークンを表示しない、秘密鍵を `.env` から読む。起動中の API で、署名付きの公開 API が 200、ログインなしの管理 API が 401、`APICALL_BASE_URL=https://example.com` はエラー。
+- 判断したこと:
+  - 秘密鍵は環境変数 `API_HMAC_SECRETS`（compose の api は `backend/.env` を読み込む）、なければカレントディレクトリの `.env` から読む。
+  - 実行は `docker compose exec api go run ./cmd/apicall …`（起動中の api コンテナの中なので localhost:8080 に届く。`docker compose run` だと別のコンテナになり届かない）。設計/09 §2.2 の例は `go run` だけなので、人が直すときに追記を検討。
+  - HTTP のエラー（4xx・5xx）でもコマンドは正常終了にした（レスポンスを見るための道具なので）。
+- 次回への申し送り: T10（frontend の雛形）から Next.js。web の Dockerfile・compose のサービスもここで作る。
+
 ### 2026-12-27 23:43 T08 管理 API（記事・タグ）（[x] 完了）
 - やったこと: API-M01〜M05・M14（記事の一覧・取得・作成・更新・削除・ステータス変更）、API-M06〜M09（タグの一覧・作成・更新・削除）。保存時に `internal/markdown` で `body_html` を作る。記事とタグの紐づけは 1 トランザクションで置き換える。
 - 確認: 未ログインは 401。作成（`body_html` の生成、生の HTML を出さない、概要の自動生成、タグの重複をまとめる、`has_promotion`、公開側に出る）。入力の検証（タイトル・slug の形式・作成時の非公開・予約日なし・過去の予約日・存在しないタグ・概要と本文の長さ）は 400、slug の重複は 409。予約は「予約日 7:00 JST」の UTC になり、公開側に出ない。更新（旧 slug と表示状態を返す、公開日時を引き継ぐ、古い `updated_at` は 409、`updated_at` なしは 400、published → scheduled は 400、存在しない ID は 404）。ステータス変更（非公開 → 再公開で元の公開日時、draft → private は 400、`was_visible` / `is_visible`、古い `updated_at` は 409）。削除と一覧の絞り込み・ページ分け。タグの重複は 409、削除済みは 404。

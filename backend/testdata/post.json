@@ -1,0 +1,12 @@
+{
+  "title": "apicall で作った記事",
+  "slug": "apicall-sample",
+  "excerpt": "",
+  "body_markdown": "# はじめに\n\nローカル確認用の記事です。\n\n```go\nfmt.Println(\"hello\")\n```\n",
+  "cover_media_id": null,
+  "status": "draft",
+  "published_at": null,
+  "scheduled_date": null,
+  "has_promotion": false,
+  "tag_ids": []
+}
