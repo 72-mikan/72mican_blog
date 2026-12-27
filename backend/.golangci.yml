@@ -7,6 +7,13 @@ linters:
     - gosec
     - misspell
     - noctx
+  settings:
+    errcheck:
+      # 画面への出力（CLI の表示）のエラーは扱わない
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
   exclusions:
     rules:
       # テストではリクエストのキャンセルは不要で、ダミーの接続文字列も使う

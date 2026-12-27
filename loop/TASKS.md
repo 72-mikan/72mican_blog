@@ -49,7 +49,7 @@
 - 内容: repository / service / handler。公開中の判定は `status IN ('published','scheduled') AND published_at <= now()`
 - 完了条件: 下書き・非公開・公開日時前の予約記事が一覧にも詳細にも出ない（詳細は 404）テストが通る。ページネーションのテストがある
 
-### [ ] T06 管理者の作成 CLI（パスワード + TOTP）
+### [x] T06 管理者の作成 CLI（パスワード + TOTP）
 - 依存: T02
 - 参照: 非公開「セキュリティ設計」§5.1・§5.3、`設計/07` §1（`cmd/createadmin`）
 - 内容: `cmd/createadmin`（argon2id でハッシュ化、TOTP の秘密の値を暗号化して保存、QR 表示、`-reset-totp`）
