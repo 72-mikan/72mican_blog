@@ -37,6 +37,37 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-28 00:36 T17 リリース前チェックリストのうちローカルで確かめられるもの（[x] 完了）
+非公開「セキュリティ設計」§11 の項目を番号（上から 1〜20）で記録する。
+
+| 番号 | 結果 | 確かめ方 |
+|--|--|--|
+| 1 | ローカルで確認済み（本番でも確認する） | `.next/static`・`.open-next/assets`（ブラウザに配るファイル）に Go の URL・環境変数名・HMAC と CRON の秘密の値が含まれないこと。本番の DevTools での確認は T18 で行う |
+| 2 | 確認済み | `curl localhost:8080/api/v1/posts` → 401。Go の `TestVerifyHMAC_Rejects`・`TestPublic_RequiresSignature` |
+| 3 | 確認済み | 0 秒前の署名 → 200、301 秒前・400 秒前 → 401（ローカルの Go に送って確認）。`TestVerifyHMAC_Rejects` |
+| 4 | 確認済み | `apicall` でログイン → ログアウト → 古いトークンで `me`・記事一覧 → 401。`TestAuth_LoginMeLogout` |
+| 5 | 確認済み | `TestPublic_OnlyVisiblePosts`（下書き・非公開・公開日時前の予約）。`next start`・workerd で下書きの記事ページが 404（T12・T15）、E2E |
+| 6 | 一部確認済み | 公開 URL と一覧から消えること（キャッシュの更新を含む）を E2E で `next dev`・`next start`・workerd（`web-preview`）の 3 つで確認。RSS・サイトマップは Phase 2 で作るので未確認 |
+| 7 | 未確認（Phase 2） | 定期ジョブの Route Handler は Phase 2（予約公開）で作る |
+| 8 | 一部確認済み | ローカルの `blog_api` ロールでテーブルの作成・削除が拒否される。Neon の Data API は本番の設定なので T18 で確認する |
+| 9 | 未確認（本番・Phase 2） | 画像のアップロードは Phase 2。R2 のバケットの設定は本番 |
+| 10 | 確認済み | `TestRender_Sanitize`、E2E で本文に書いた script・`javascript:` のリンクが実行・出力されないこと |
+| 11 | 確認済み（本番の値は T18 で確認） | `TestAuth_TooManyAttemptsByEmail`・`ByIP`・`WithWrongCodeOnly`（今回追加。認証コードだけを間違えた場合）。回数と期間は環境変数なので、本番の値が設計どおりかは T18 で確認する |
+| 12 | 確認済み | `TestAuth_InvalidCredentialsAreIndistinguishable` |
+| 13 | 確認済み | `TestAuth_TOTPCodeCannotBeReused` |
+| 14 | 確認済み | ローカルの DB の `totp_secret` が元の値と一致しない（暗号化して保存）。`TestSecretBox` |
+| 15 | 確認済み | `TestResetTOTP`（秘密の値が置き換わり、セッションが全部消える） |
+| 16 | 確認済み | `git log --all` の全コミットに `.env` 系・`.dev.vars`・`.apicall_session` がない。`scripts/check.sh` でも毎回確認 |
+| 17 | 未確認（本番） | GCP の予算アラート |
+| 18 | 未確認（本番） | Go は本番でテスト用キーなら起動しない（`TestLoadFrom_Invalid`）。Next.js のサイトキーはビルド時の変数なので、本番の設定を T18 で確認する |
+| 19 | 確認済み | 本番のイメージ（`api-prod`）の中身はアプリ本体の `/api` だけで、`apicall`・`devseed`・`createadmin` を含まない |
+| 20 | 未確認（Phase 2） | お問い合わせフォームは Phase 2 |
+
+- 本番の設定が必要なため確認できない項目: 1（本番の DevTools）、8（Neon の Data API）、9、11（本番の値）、17、18（本番の値）。Phase 2 で作るもの: 6（RSS・サイトマップ）、7、9、20。
+- やったこと: 上の確認に加えて、E2E に「公開中の記事を非公開にすると公開側から消える」「本文の script が実行されない」を追加。Go に「認証コードだけの誤りも回数に数える」テストを追加。E2E のログインで Turnstile の読み込みを長めに待つようにした（workerd で初回に 30 秒を超えたことがあった）。
+- 本番相当（`next start`・workerd）で E2E を動かす手順（ローカル確認用）: `docker run --rm --network container:<web-preview のコンテナ> -u $(id -u):$(id -g) -e HOME=/tmp -e E2E_BASE_URL=http://localhost:8787 --env-file backend/.env -v $PWD/frontend:/app -v 72mican_blog_web-node-modules:/app/node_modules -w /app mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test`（先に `docker compose exec api go run ./cmd/devseed`）。
+- 次回への申し送り: Phase 1 のループのタスクは完了。T18（本番環境の準備とデプロイ）は人が行う。
+
 ### 2026-12-28 00:29 T16 E2E テスト（[x] 完了）
 - やったこと: Playwright（`frontend/playwright.config.ts`・`frontend/e2e/`）。`auth.setup.ts` で 1 回だけログインして `storageState` を使い回す（認証コードは `SEED_ADMIN_TOTP_SECRET` から計算。Turnstile はテスト用キー）。`post-lifecycle.spec.ts`: 下書きで作成 → 公開側に出ないこと → 今すぐ公開 → 一覧と記事ページに表示 → 削除（確認ダイアログ）→ 公開側から消える。`redirect.spec.ts`: 未ログインで `/admin`・`/admin/posts/new` → `/admin/login`。compose に profile `e2e` の `e2e-seed`（devseed で管理者とサンプル記事を用意し、認証コードの使用記録とログインの失敗記録を消す）と `e2e`（公式イメージ v1.66.1、`network_mode: service:web` で `localhost:3000` を開く）。CLAUDE.md のコマンド表に追記。
 - 確認: `docker compose --profile e2e run --rm e2e` で 4 件が通る（続けて 2 回実行しても通る）。`scripts/check.sh` が通る。

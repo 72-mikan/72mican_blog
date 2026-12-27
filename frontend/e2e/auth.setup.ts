@@ -20,7 +20,7 @@ setup("管理者でログインする", async ({ page }) => {
   await page.getByLabel("認証コード").fill(totp(secret));
   // Turnstile はテスト用のサイトキー（常に成功）。成功するとボタンが押せるようになる
   const submit = page.getByRole("button", { name: "ログイン" });
-  await expect(submit).toBeEnabled();
+  await expect(submit).toBeEnabled({ timeout: 90_000 });
   await submit.click();
 
   await page.waitForURL("**/admin");

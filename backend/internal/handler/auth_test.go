@@ -273,6 +273,39 @@ func TestAuth_TooManyAttemptsByEmail(t *testing.T) {
 	}
 }
 
+// 認証コードだけを間違えた場合も、失敗として数える（パスワードは正しい）
+func TestAuth_TooManyAttemptsWithWrongCodeOnly(t *testing.T) {
+	f := newAuthFixture(t)
+	for i := range 3 {
+		if w := f.login(adminEmail, adminPassword, f.wrongCode(t), ""); w.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: %d", i, w.Code)
+		}
+	}
+	if w := f.login(adminEmail, adminPassword, f.code(), ""); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("after limit: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// wrongCode は、今の時間枠の前後どれとも一致しない 6 桁のコードを返す
+func (f *authFixture) wrongCode(t *testing.T) string {
+	t.Helper()
+	valid := map[string]bool{}
+	for _, d := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
+		c, err := auth.GenerateTOTPCode(f.secret, f.clock.Now().Add(d))
+		if err != nil {
+			t.Fatal(err)
+		}
+		valid[c] = true
+	}
+	for _, c := range []string{"000000", "111111", "222222", "333333"} {
+		if !valid[c] {
+			return c
+		}
+	}
+	t.Fatal("no wrong code")
+	return ""
+}
+
 func TestAuth_TooManyAttemptsByIP(t *testing.T) {
 	f := newAuthFixture(t)
 	for i := range 5 {
