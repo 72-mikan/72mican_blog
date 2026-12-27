@@ -90,6 +90,8 @@ services:
       - ./frontend:/app
       - web-node-modules:/app/node_modules
       - web-cache:/cache
+      # Go と同じ HMAC のテストベクタを読む（/app/../backend/testdata = /backend/testdata）
+      - ./backend/testdata:/backend/testdata:ro
     environment:
       API_BASE_URL: http://api:8080
       # ファイルの変更を確実に検知する（Docker Desktop / WSL のマウントでは通知が届かないことがある）

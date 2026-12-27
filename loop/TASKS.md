@@ -84,7 +84,7 @@
   - `docker-compose.yml` に `web`（`./frontend` をマウントし作業ディレクトリにする、localhost:3000、`node_modules` は volume、PC のユーザーと同じ UID。Go は `http://api:8080` で呼ぶ）
 - 完了条件: `docker compose up -d web` で `localhost:3000` が表示される。上の 5 つのスクリプトが `scripts/check.sh`（`web` コンテナの中）で通る
 
-### [ ] T11 Go の呼び出し共通関数（署名付き fetch）
+### [x] T11 Go の呼び出し共通関数（署名付き fetch）
 - 依存: T03, T10
 - 参照: 非公開「セキュリティ設計」§3.2、`設計/08` §5〜7、`設計/07` §1（`lib/request.ts`）
 - 内容: `lib/request.ts`（`server-only`、Web Crypto API で HMAC 署名、Result 型）、`types/result.ts`

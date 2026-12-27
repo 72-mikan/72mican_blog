@@ -27,6 +27,15 @@
 - 次回への申し送り:
 -->
 
+### 2026-12-27 23:51 T11 Go の呼び出し共通関数（署名付き fetch）（[x] 完了）
+- やったこと: `lib/hmac.ts`（Web Crypto API で SHA-256・HMAC-SHA256）、`lib/request.ts`（`server-only`。署名・`Authorization`・`X-Forwarded-Client-IP`・タイムアウト 10 秒・Result 型への変換）、`types/result.ts`（`ok` / `err`）。compose の `web` に `backend/testdata` を読み取り専用でマウントした。
+- 確認: `backend/testdata/hmac_vectors.json` の 6 件すべてで Go と同じ署名文字列・署名になる。送る本文と署名の対象が同じ、セッション付きは `force-cache` を指定しても `no-store`・タグなし、公開系は指定どおりのキャッシュとタグ、204 の扱い、`VALIDATION_ERROR` は `details` つき、`INVALID_SIGNATURE`・5xx・JSON でない応答は `INTERNAL_ERROR`、通信エラーは `NETWORK_ERROR`、Go のメッセージを画面用のメッセージにしない。web コンテナから起動中の Go に同じ署名コードで送り 200、誤った署名は 401。
+- 判断したこと:
+  - `request` は成功時にレスポンスの JSON 全体（`{ data, meta }` など）を返す。`data` を取り出すのは `apis/*.server.ts` で行う。
+  - エラーの `message` はコードごとの固定の文言（Go のメッセージは出さない）。`INVALID_CREDENTIALS`（ログイン失敗）・`PAYLOAD_TOO_LARGE` も Result のコードに加えた（設計/08 §4 の表にないもの）。
+  - テストのために `request` の 3 番目の引数で接続先・鍵・fetch・時刻を差し替えられるようにした（省略時は `lib/env.ts` の値）。
+- 次回への申し送り: T12（公開画面）。`apis/posts.server.ts` などから `request` を呼び、キャッシュタグを付ける（設計/08 §3）。
+
 ### 2026-12-27 23:49 T10 frontend の雛形（[x] 完了）
 - やったこと: create-next-app（Next.js 16.5.3、TypeScript、App Router、`src/`、Tailwind CSS 4）をコンテナの中で作り、shadcn/ui（`components/ui`・`lib/utils.ts`）、Prettier、ESLint（`eslint-config-prettier`、`type` に統一するルール）、Vitest + React Testing Library（jsdom）、zod の `lib/env.ts`（サーバー用と `NEXT_PUBLIC_` 用、`server-only`）と `.env.local.example`、`.node-version`、`frontend/Dockerfile`（`node:26.15.1-trixie-slim`）、compose の `web`（`./frontend` をマウント、`node_modules`・npm のキャッシュは volume、PC の UID、`API_BASE_URL=http://api:8080`、127.0.0.1:3000）。`@opennextjs/cloudflare`・`wrangler` も入れた（設定は T15）。
 - 確認: `docker compose up -d web` で `localhost:3000` が 200（`lang="ja"`・仮のトップページ）。`scripts/check.sh` で format:check・lint・typecheck・test・build を含む 11 件が通る。env の検証のテスト（足りない値・形式の違う値はエラー、エラーに値を出さない）。
