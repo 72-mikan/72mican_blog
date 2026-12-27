@@ -18,6 +18,8 @@
 - **目次・前後の記事**（T12）: 設計/03 P-03 で「任意」の目次と前後の記事リンクは作っていない。
 - **ローカル用のコマンド devseed**（T12）: E2E と画面の確認のため、決まった管理者（パスワードと TOTP の秘密の値は `backend/.env` の `SEED_*`）とサンプルの記事を作る `cmd/devseed` を足した（設計/09 §7 の「テスト用 DB の管理者の秘密の値からコードを計算する」のため）。ローカルの DB（ホストが db / localhost）以外と `APP_ENV=production` では動かない。設計/09 に手順を追記してほしい。
 
+- **ログイン画面の CSP**（T13）: ログイン画面は設計どおり静的な画面にしたので nonce を使えない。ログイン画面だけ nonce なしの CSP（`script-src 'self' 'unsafe-inline'` + Turnstile）にし、ログイン後の管理画面は nonce つき。また管理画面の CSP に `style-src 'self' 'unsafe-inline'` を足した（UI 部品の style 属性は nonce で許可できないため）。
+
 ## 解決済み
 
 - （なし）
@@ -30,6 +32,12 @@
 - 判断したこと:
 - 次回への申し送り:
 -->
+
+### 2026-12-28 00:12 T13 ログイン画面と proxy（[x] 完了）
+- やったこと: ログイン画面（`(auth)/admin/login`。`useActionState` + Server Action、Turnstile は `@marsidev/react-turnstile`）、`lib/session.ts`（`__Host-session` Cookie: HttpOnly・Secure・SameSite=Lax・Path=/、期限は Go の `expires_at`）、`lib/clientIp.ts`（`CF-Connecting-IP` だけを信じる）、`apis/auth.server.ts`、`schemas/loginSchema.ts`、ログアウト（`actions/auth.ts`）、`lib/auth.ts` の `requireAdmin`（Go の me でセッションを確認、だめならログイン画面へ）、管理画面のレイアウト（サイドメニュー・loading・error）、`proxy.ts`（`/admin/*`: Cookie がなければログイン画面へ、CSP・`X-Robots-Tag: noindex`・`Cache-Control: private, no-store`）、`lib/csp.ts`、`next.config.ts` の headers（公開画面の CSP、nosniff・Referrer-Policy・Permissions-Policy・HSTS）。shadcn/ui の部品（input・label・card・alert・table・badge・alert-dialog など）を追加。
+- 確認: proxy のテスト（未ログインで `/admin`・`/admin/posts/new` などを開くとログイン画面へ、ログイン画面はそのまま・nonce なし、Cookie があれば nonce つきの CSP、nonce が毎回変わる、空の Cookie は未ログイン）。ログインフォームのテスト（送る値、数字以外を受け付けない、失敗時に認証コードを空にして Turnstile をやり直す・パスワードは残す、項目ごとのエラー）。Server Action のテスト（入力エラーなら Go を呼ばない、成功で Cookie を保存して `/admin` へ、失敗のメッセージを統一）。`next start` で `/admin` → 307 `/admin/login`、不正なトークンの Cookie でもレイアウトの確認でログイン画面へ、公開画面とログイン画面・管理画面の CSP とヘッダー。
+- 判断したこと: ログイン画面の CSP（上の「要確認」）。フォームは React がフォームを空にしないよう `onSubmit` から送る。ログイン後の移動先は常に `/admin`（`?next=` は付けない。外部への移動に使われないように）。
+- 次回への申し送り: 実際のブラウザでのログインは T16 の E2E で確かめる。管理画面のページでは `requireAdmin()` でトークンを取り、`apis/*.server.ts` に渡す。
 
 ### 2026-12-28 00:08 T12 公開画面（[x] 完了）
 - やったこと: トップ・ページ送り（`/page/[n]`）・記事詳細・タグ一覧・タグ別一覧・About・404・エラー画面（`(public)/error.tsx`・`global-error.tsx`）・`robots.ts`。`apis/posts.server.ts`・`apis/tags.server.ts`（キャッシュタグ `posts` / `tags` / `post:{slug}` / `post-details`、一覧系は `revalidate: 3600`）、`constants/cacheTags.ts`、`PostBody`（`dangerouslySetInnerHTML` はここだけ）、プロモーション表示（一覧の PR バッジ・記事のタイトル直下）、OGP・canonical、本文の CSS（chroma の github スタイルを Go から生成）。`cmd/devseed`（ローカル用の管理者とサンプルの記事）。

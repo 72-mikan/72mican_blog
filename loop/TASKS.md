@@ -96,7 +96,7 @@
 - 内容: トップ・ページ送り・記事詳細・タグ一覧・タグ別一覧・About。`PostBody`（`body_html` の表示）、プロモーション表示
 - 完了条件: コンポーネントテストが通る。ルートレイアウトと `(public)` で動的 API を使っていない。存在しない slug は Go を呼ばずに 404
 
-### [ ] T13 ログイン画面と proxy
+### [x] T13 ログイン画面と proxy
 - 依存: T07, T11
 - 参照: `設計/03` A-01、`設計/08` §7、非公開「セキュリティ設計」§5.2・§8（管理画面の CSP）
 - 内容: ログイン（Turnstile、`useActionState`）、`__Host-session` Cookie、ログアウト、`proxy.ts`（`/admin/*` の楽観的リダイレクト + 管理画面の CSP nonce）
