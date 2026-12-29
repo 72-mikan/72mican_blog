@@ -22,7 +22,7 @@ import (
 	"github.com/72-mikan/72mican_blog/backend/migrations"
 )
 
-// テスト用 DB の接続先（docker-compose.yml の api で設定。設計/02 §6.1）。
+// テスト用 DB の接続先（docker/compose.yaml の api で設定。設計/02 §6.1）。
 //   - TEST_DATABASE_URL:     テスト用の DB を作る・消す・マイグレーションするためのロール（所有者）
 //   - TEST_APP_DATABASE_URL: アプリと同じ blog_api ロール（DML のみ）
 const (

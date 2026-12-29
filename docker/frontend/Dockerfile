@@ -1,4 +1,5 @@
-# Next.js のコンテナ（設計/02 §6.1）。Node.js のバージョンは frontend/.node-version と同じにする。
+# Next.js のコンテナ（設計/02 §6.1）。ソースは COPY せず compose でマウントする（ビルドの文脈はこのディレクトリだけ）。
+# Node.js のバージョンは frontend/.node-version と同じにする。
 # workerd（opennextjs-cloudflare preview）が動くよう Debian 系のイメージを使う（alpine は使わない）。
 ARG NODE_VERSION=26.15.1
 FROM node:${NODE_VERSION}-trixie-slim AS dev

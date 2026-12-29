@@ -8,7 +8,8 @@ on:
     paths:
       - "frontend/**"
       - "backend/testdata/**"
-      - "docker-compose.yml"
+      - "compose.yaml"
+      - "docker/**"
       - "scripts/check.sh"
       - ".github/workflows/frontend-ci.yml"
   push:
@@ -16,7 +17,8 @@ on:
     paths:
       - "frontend/**"
       - "backend/testdata/**"
-      - "docker-compose.yml"
+      - "compose.yaml"
+      - "docker/**"
       - "scripts/check.sh"
       - ".github/workflows/frontend-ci.yml"
 

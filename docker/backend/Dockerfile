@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# backend の Dockerfile（設計/02 §6.1・設計/07 §1）
+# backend の Dockerfile（設計/02 §6.1・設計/07 §1）。ビルドの文脈は backend/（docker/compose.yaml で指定）
+# 除外するファイルは同じディレクトリの Dockerfile.dockerignore
 # - dev   : ローカル開発用。Go のツール + air + golangci-lint + migrate。ソースは compose でマウントする
 # - build : 本番用のバイナリを作る（cmd/api だけ。確認用コマンドは入れない）
 # - runtime: 本番（Cloud Run）と同じ最小イメージ（distroless / nonroot）

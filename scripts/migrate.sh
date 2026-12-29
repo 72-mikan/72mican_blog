@@ -13,5 +13,5 @@ if [[ "$1" == "create" ]]; then
   exit 0
 fi
 
-# MIGRATE_DATABASE_URL はテーブルの所有者ロールの接続文字列（docker-compose.yml で設定）
+# MIGRATE_DATABASE_URL はテーブルの所有者ロールの接続文字列（docker/compose.yaml で設定）
 docker compose run --rm -T api sh -c 'migrate -path migrations -database "$MIGRATE_DATABASE_URL" "$@"' migrate "$@"

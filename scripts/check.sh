@@ -6,7 +6,7 @@
 #         CHECK_ONLY=backend scripts/check.sh （backend だけ。frontend も同じ。CI で使う）
 set -uo pipefail
 
-# コンテナは PC のユーザーと同じ UID・GID で動かす（docker-compose.yml の user。作るファイルの持ち主をそろえる）
+# コンテナは PC のユーザーと同じ UID・GID で動かす（docker/compose.yaml の user。作るファイルの持ち主をそろえる）
 export UID
 export GID="${GID:-$(id -g)}"
 only="${CHECK_ONLY:-}"
@@ -37,8 +37,8 @@ step "秘密の値のファイルが Git に入っていない" check_no_secrets
 
 # チェックはコンテナの中で実行する（設計/02 §6.1。PC に Go・Node.js は不要）
 compose_ok() {
-  if [[ ! -f docker-compose.yml ]]; then
-    echo "docker-compose.yml がありません。チェックはコンテナの中で実行する方針です（設計/02 §6.1）。"; return 1
+  if [[ ! -f compose.yaml || ! -f docker/compose.yaml ]]; then
+    echo "compose.yaml・docker/compose.yaml がありません。チェックはコンテナの中で実行する方針です（設計/02 §6.1）。"; return 1
   fi
 }
 # api / web コンテナの中でコマンドを実行する（作業ディレクトリはそれぞれ backend / frontend のソース）
@@ -55,7 +55,7 @@ elif [[ -f backend/go.mod ]]; then
     step "backend: go test" in_api 'go test ./...'
     step "backend: golangci-lint" in_api 'if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "golangci-lint がイメージにないので飛ばします"; fi'
   else
-    failed+=("docker-compose.yml がない"); ran=$((ran + 1))
+    failed+=("compose.yaml がない"); ran=$((ran + 1))
   fi
 else
   echo "--- backend/go.mod がないので backend のチェックを飛ばします"
@@ -75,7 +75,7 @@ elif [[ -f frontend/package.json ]]; then
       step "frontend: npm run build" in_web 'npm run build'
     fi
   else
-    failed+=("docker-compose.yml がない"); ran=$((ran + 1))
+    failed+=("compose.yaml がない"); ran=$((ran + 1))
   fi
 else
   echo "--- frontend/package.json がないので frontend のチェックを飛ばします"

@@ -1,6 +1,6 @@
 -- 初期マイグレーション（設計/05 §8）
 -- マイグレーションはテーブルの所有者ロールで実行する。アプリの実行時は blog_api で接続する。
--- blog_api ロールはマイグレーションとは別に作っておく（ローカルは backend/localdb/init.sh が作る）。
+-- blog_api ロールはマイグレーションとは別に作っておく（ローカルは docker/db/init.sh が作る）。
 
 CREATE SCHEMA IF NOT EXISTS app;
 SET search_path TO app;

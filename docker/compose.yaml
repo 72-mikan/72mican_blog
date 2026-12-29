@@ -1,7 +1,9 @@
-# ローカル環境一式（設計/02 §6.1）
-#   開発:          docker compose up -d                 → db・api（localhost:8080）
-#   本番相当も起動: docker compose --profile prod up -d  → 上に加えて api-prod（localhost:8081）
-# ここに書く値はローカル専用。秘密の値は backend/.env（Git に入れない。backend/.env.example から作る）に置く。
+# ローカル環境一式（設計/02 §6.1）。リポジトリのルートの compose.yaml から読み込まれる。
+#   開発:            docker compose up -d                        → db・api（localhost:8080）・web（localhost:3000）
+#   本番相当も起動:  docker compose --profile prod up -d         → 上に加えて api-prod（localhost:8081）・web-preview（localhost:8787）
+#   E2E:             docker compose --profile e2e run --rm e2e
+# パスはこのファイルのあるディレクトリ（docker/）から数える。ここに書く値はローカル専用。
+# 秘密の値は backend/.env・frontend/.env.local・frontend/.dev.vars（Git に入れない。scripts/setup-env.sh で作る）に置く。
 
 name: 72mican_blog
 
@@ -18,14 +20,14 @@ services:
       POSTGRES_USER: blog
       POSTGRES_PASSWORD: blog
       POSTGRES_DB: blog
-      # backend/localdb/init.sh が作る blog_api ロールのパスワード（ローカル専用）
+      # docker/db/init.sh が作る blog_api ロールのパスワード（ローカル専用）
       BLOG_API_PASSWORD: blog_api
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql
       # データが空のときに 1 回だけ実行される（blog_api ロールを作る）
-      - ./backend/localdb/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ./db/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U blog -d blog"]
       interval: 2s
@@ -35,7 +37,8 @@ services:
   # 開発用: 本番と同じ Dockerfile の開発段階 + air（保存すると自動で再起動）
   api:
     build:
-      context: ./backend
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
       target: dev
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
@@ -48,12 +51,12 @@ services:
       TEST_DATABASE_URL: postgres://blog:blog@db:5432/postgres?sslmode=disable
       TEST_APP_DATABASE_URL: postgres://blog_api:blog_api@db:5432/postgres?sslmode=disable
     env_file:
-      - path: ./backend/.env
+      - path: ../backend/.env
         required: false
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - ./backend:/app
+      - ../backend:/app
       - go-cache:/cache
     depends_on:
       db:
@@ -63,7 +66,8 @@ services:
   api-prod:
     profiles: ["prod"]
     build:
-      context: ./backend
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
       target: runtime
     environment:
       <<: *backend-env
@@ -71,7 +75,7 @@ services:
       # Turnstile のテスト用キーなどを拒否して起動しないため。その確認は config のテストで行う）
       APP_ENV: development
     env_file:
-      - path: ./backend/.env
+      - path: ../backend/.env
         required: false
     ports:
       - "127.0.0.1:8081:8080"
@@ -87,17 +91,17 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
     volumes:
-      - ./frontend:/app
+      - ../frontend:/app
       - web-node-modules:/app/node_modules
       - web-cache:/cache
       # Go と同じ HMAC のテストベクタを読む（/app/../backend/testdata = /backend/testdata）
-      - ./backend/testdata:/backend/testdata:ro
+      - ../backend/testdata:/backend/testdata:ro
     environment:
       API_BASE_URL: http://api:8080
       # ファイルの変更を確実に検知する（Docker Desktop / WSL のマウントでは通知が届かないことがある）
       WATCHPACK_POLLING: "true"
     env_file:
-      - path: ./frontend/.env.local
+      - path: ../frontend/.env.local
         required: false
     ports:
       - "127.0.0.1:3000:3000"
@@ -114,14 +118,14 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
     volumes:
-      - ./frontend:/app
+      - ../frontend:/app
       - web-node-modules:/app/node_modules
       - web-cache:/cache
     environment:
       NEXT_TELEMETRY_DISABLED: "1"
     env_file:
       # NEXT_PUBLIC_ の値はビルド時に埋め込まれる
-      - path: ./frontend/.env.local
+      - path: ../frontend/.env.local
         required: false
     command:
       - sh
@@ -138,7 +142,8 @@ services:
   e2e-seed:
     profiles: ["e2e"]
     build:
-      context: ./backend
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
       target: dev
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
@@ -146,10 +151,10 @@ services:
       <<: *backend-env
       APP_ENV: development
     env_file:
-      - path: ./backend/.env
+      - path: ../backend/.env
         required: false
     volumes:
-      - ./backend:/app
+      - ../backend:/app
       - go-cache:/cache
     command: ["go", "run", "./cmd/devseed", "-posts"]
     depends_on:
@@ -171,10 +176,10 @@ services:
       E2E_BASE_URL: http://localhost:3000
     env_file:
       # ログインに使う管理者（SEED_ADMIN_EMAIL・SEED_ADMIN_PASSWORD・SEED_ADMIN_TOTP_SECRET）
-      - path: ./backend/.env
+      - path: ../backend/.env
         required: false
     volumes:
-      - ./frontend:/app
+      - ../frontend:/app
       - web-node-modules:/app/node_modules
     command: ["npx", "playwright", "test"]
     depends_on:

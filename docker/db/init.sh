@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ローカルの PostgreSQL の初期化（docker-compose.yml の db が、データが空のときに 1 回だけ実行する）。
+# ローカルの PostgreSQL の初期化（docker/compose.yaml の db が、データが空のときに 1 回だけ実行する）。
 # 本番（Neon）では blog_api ロールを手動で作る。ここの値はローカル専用。
 set -euo pipefail
 

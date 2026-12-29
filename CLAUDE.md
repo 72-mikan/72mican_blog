@@ -22,7 +22,7 @@
   - Workers の無料プラン（圧縮後 3MiB、CPU 10ms）に収める。重い処理（Markdown 変換など）は Go 側。Vercel 専用の機能は使わない
 - Backend: Go + Gin。DB は PostgreSQL（本番 Neon、ローカルは Docker）。ライブラリは `設計/07_ディレクトリ構成・開発規約.md` §3
 - ディレクトリ構成: `設計/07_ディレクトリ構成・開発規約.md` §1 に従う
-- ローカル環境: **Docker Compose に統一**し、本番と同じものを動かす（`設計/02` §6.1）。Go は本番と同じ Dockerfile、Next.js は本番相当の確認を workerd（`opennextjs-cloudflare preview`）で行う。Go・Node.js のコマンドは PC で直接実行せず、コンテナの中で実行する
+- ローカル環境: **Docker Compose に統一**し、Docker 関係のファイルは `docker/` にまとめる（`docker/compose.yaml`・Dockerfile・DB の初期化。ルートの `compose.yaml` は読み込むだけ）。本番と同じものを動かす（`設計/02` §6.1）。Go は本番と同じ Dockerfile、Next.js は本番相当の確認を workerd（`opennextjs-cloudflare preview`）で行う。Go・Node.js のコマンドは PC で直接実行せず、コンテナの中で実行する
 
 ## コマンド
 
