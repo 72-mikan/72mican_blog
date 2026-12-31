@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -24,7 +23,7 @@ import (
 
 func main() {
 	// 設定の読み込みの失敗もログに出すので、config.Load より先に作る
-	logger := slog.New(newLogHandler(os.Stdout, os.Getenv("LOG_FORMAT"), os.Getenv("APP_ENV")))
+	logger := slog.New(newLogHandler(os.Getenv("LOG_FORMAT"), os.Getenv("APP_ENV")))
 	slog.SetDefault(logger)
 
 	if err := run(logger); err != nil {
@@ -34,12 +33,13 @@ func main() {
 }
 
 // newLogHandler はログの形を決める。本番は Cloud Logging で項目ごとに検索できるように JSON、
-// それ以外は読みやすいようにテキストで出す。format（LOG_FORMAT）が json なら、本番以外でも JSON にする。
-func newLogHandler(w io.Writer, format, appEnv string) slog.Handler {
+// それ以外は読みやすいように slog の初期状態の形（日時 レベル メッセージ 項目=値）で出す。
+// format（LOG_FORMAT）が json なら、本番以外でも JSON にする。
+func newLogHandler(format, appEnv string) slog.Handler {
 	if appEnv == string(config.EnvProduction) || format == "json" {
-		return slog.NewJSONHandler(w, nil)
+		return slog.NewJSONHandler(os.Stdout, nil)
 	}
-	return slog.NewTextHandler(w, nil)
+	return slog.Default().Handler()
 }
 
 func run(logger *slog.Logger) error {

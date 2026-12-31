@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"log/slog"
-	"strings"
 	"testing"
 )
 
@@ -24,14 +21,9 @@ func TestNewLogHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			slog.New(newLogHandler(&buf, tt.format, tt.appEnv)).Info("server started", slog.String("port", "8080"))
-
-			if got := json.Valid(buf.Bytes()); got != tt.wantJSON {
-				t.Errorf("JSON か = %v, want %v: %s", got, tt.wantJSON, buf.String())
-			}
-			if !strings.Contains(buf.String(), "8080") {
-				t.Errorf("port が出ていない: %s", buf.String())
+			_, got := newLogHandler(tt.format, tt.appEnv).(*slog.JSONHandler)
+			if got != tt.wantJSON {
+				t.Errorf("JSON か = %v, want %v", got, tt.wantJSON)
 			}
 		})
 	}
