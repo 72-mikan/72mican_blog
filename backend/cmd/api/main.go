@@ -21,9 +21,12 @@ import (
 	"github.com/72-mikan/72mican_blog/backend/internal/turnstile"
 )
 
+// main はログを用意して run を呼ぶ。os.Exit を呼ぶと defer が動かないので、
+// 処理は run に分け、run の後片付けが終わってから終了する。
 func main() {
 	// 設定の読み込みの失敗もログに出すので、config.Load より先に作る
 	logger := slog.New(newLogHandler(os.Getenv("LOG_FORMAT"), os.Getenv("APP_ENV")))
+	// logger を渡していない所（slog.Info やライブラリの log）のログも、同じ形で出るようにする
 	slog.SetDefault(logger)
 
 	if err := run(logger); err != nil {
@@ -42,12 +45,16 @@ func newLogHandler(format, appEnv string) slog.Handler {
 	return slog.Default().Handler()
 }
 
+// run は部品を組み立ててサーバーを起動し、終了の合図（SIGTERM など）が来るまで待つ。
+// 部品は repository（DB）→ service（業務の処理）→ handler（HTTP）の順に作って渡す。
 func run(logger *slog.Logger) error {
+	// 環境変数から設定を読む。足りない・おかしい値があれば起動しない
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 
+	// DB の接続プール。ここではまだ接続せず、最初のクエリで接続する
 	pool, err := repository.NewPool(context.Background(), cfg.DatabaseURL, repository.PoolConfig{
 		MaxConns: cfg.DBMaxConns, MaxConnIdleTime: cfg.DBMaxConnIdleTime,
 	})
@@ -56,8 +63,11 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	// 公開側（記事・タグの表示）
 	publicSvc := service.NewPublicService(
 		repository.NewPostRepository(pool), repository.NewTagRepository(pool), cfg.MediaPublicBaseURL)
+
+	// 管理者のログイン。box は DB に保存する TOTP の秘密の値を暗号化・復号する
 	box, err := auth.NewSecretBox(cfg.TOTPEncryptionKey)
 	if err != nil {
 		return err
@@ -70,12 +80,14 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	// 管理側の記事（作成・更新・公開）。本文の Markdown は HTML に変換する
 	postSvc, err := service.NewAdminPostService(repository.NewAdminPostRepository(pool),
 		markdown.New(markdown.Options{SponsoredDomains: cfg.SponsoredDomains}), cfg.ScheduledPublishTime, time.Now)
 	if err != nil {
 		return err
 	}
 
+	// ルーターに渡す部品をまとめる。URL との対応は handler.NewRouter にある
 	deps := handler.Deps{
 		Posts:        handler.NewAdminPostHandler(postSvc, publicSvc.MediaURL),
 		Tags:         handler.NewAdminTagHandler(service.NewAdminTagService(repository.NewTagRepository(pool))),
@@ -85,6 +97,7 @@ func run(logger *slog.Logger) error {
 		PingDB:       func(ctx context.Context) error { return repository.Ping(ctx, pool) },
 	}
 
+	// 時間の上限を決め、遅い通信や止まった通信に接続を使われ続けないようにする
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", cfg.Port),
 		Handler:           handler.NewRouter(cfg, logger, deps),
@@ -94,15 +107,19 @@ func run(logger *slog.Logger) error {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	// 終了の合図（Ctrl+C の Interrupt、Cloud Run や Docker の SIGTERM）が来ると、ctx が終わる
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// ListenAndServe は終わるまで戻らないので、別の goroutine で動かし、結果を errCh で受け取る。
+	// 容量を 1 にして、受け取る側がいなくても goroutine が止まったままにならないようにする
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("server started", slog.String("port", cfg.Port), slog.String("env", string(cfg.AppEnv)))
 		errCh <- srv.ListenAndServe()
 	}()
 
+	// サーバーが止まる（ポートが使用中など）か、終了の合図が来るか、先に起きたほうへ進む
 	select {
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
@@ -112,7 +129,8 @@ func run(logger *slog.Logger) error {
 	case <-ctx.Done():
 	}
 
-	// Cloud Run は SIGTERM の後 10 秒で止めるので、それより短く待つ
+	// Cloud Run は SIGTERM の後 10 秒で止めるので、それより短く待つ。
+	// Shutdown は新しいリクエストの受付をやめ、処理中のものが終わるのを待つ
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	logger.Info("shutting down")
