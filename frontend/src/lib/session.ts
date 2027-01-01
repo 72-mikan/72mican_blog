@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { ADMIN_HINT_COOKIE, ADMIN_HINT_VALUE } from "@/constants/adminHint";
 
 // ログインのセッショントークンを入れる Cookie（設計/08 §7）。
 // __Host- 接頭辞で Secure・Path=/・Domain なしを強制する。HttpOnly でブラウザの JS からは読めない。
@@ -16,8 +17,17 @@ export async function setSessionCookie(
   token: string,
   expiresAt: Date,
 ): Promise<void> {
-  (await cookies()).set(SESSION_COOKIE, token, {
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, {
     httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
+  // 公開画面に管理画面へのリンクを出すための目印（秘密の値は入れない）
+  store.set(ADMIN_HINT_COOKIE, ADMIN_HINT_VALUE, {
+    httpOnly: false,
     secure: true,
     sameSite: "lax",
     path: "/",
@@ -26,8 +36,16 @@ export async function setSessionCookie(
 }
 
 export async function clearSessionCookie(): Promise<void> {
-  (await cookies()).set(SESSION_COOKIE, "", {
+  const store = await cookies();
+  store.set(SESSION_COOKIE, "", {
     httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  store.set(ADMIN_HINT_COOKIE, "", {
+    httpOnly: false,
     secure: true,
     sameSite: "lax",
     path: "/",

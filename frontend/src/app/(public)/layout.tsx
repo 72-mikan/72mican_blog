@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SITE_NAME } from "@/constants/site";
+import AdminLink from "./components/AdminLink";
 
 // 公開画面の共通レイアウト。動的 API（cookies / headers）を使わない（静的に配信するため。設計/08 §3.1）
 export default function PublicLayout({ children }: LayoutProps<"/">) {
@@ -27,6 +28,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
                   About
                 </Link>
               </li>
+              <AdminLink />
             </ul>
           </nav>
         </div>
