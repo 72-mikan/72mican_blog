@@ -1,0 +1,195 @@
+# ローカル環境一式（設計/02 §6.1）。リポジトリのルートの compose.yaml から読み込まれる。
+#   開発:            docker compose up -d                        → db・api（localhost:8080）・web（localhost:3000）
+#   本番相当も起動:  docker compose --profile prod up -d         → 上に加えて api-prod（localhost:8081）・web-preview（localhost:8787）
+#   E2E:             docker compose --profile e2e run --rm e2e
+# パスはこのファイルのあるディレクトリ（docker/）から数える。ここに書く値はローカル専用。
+# 秘密の値は backend/.env・frontend/.env.local・frontend/.dev.vars（Git に入れない。scripts/setup-env.sh で作る）に置く。
+
+name: 72mican_blog
+
+x-backend-env: &backend-env
+  # ローカル専用の DB（本番は Neon。sslmode=require の接続文字列を Secret Manager に置く）
+  # アプリは DML だけができる blog_api ロールで接続する（設計/05 §8）
+  DATABASE_URL: postgres://blog_api:blog_api@db:5432/blog?sslmode=disable
+
+services:
+  db:
+    # Neon のプロジェクトと同じメジャーバージョンにする（設計/02 §6.1）
+    image: postgres:18
+    environment:
+      POSTGRES_USER: blog
+      POSTGRES_PASSWORD: blog
+      POSTGRES_DB: blog
+      # docker/db/init.sh が作る blog_api ロールのパスワード（ローカル専用）
+      BLOG_API_PASSWORD: blog_api
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+      # データが空のときに 1 回だけ実行される（blog_api ロールを作る）
+      - ./db/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blog -d blog"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # 開発用: 本番と同じ Dockerfile の開発段階 + air（保存すると自動で再起動）
+  api:
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    environment:
+      <<: *backend-env
+      APP_ENV: development
+      # マイグレーション用（テーブルの所有者ロール。scripts/migrate.sh で使う）
+      MIGRATE_DATABASE_URL: postgres://blog:blog@db:5432/blog?sslmode=disable
+      # テスト用: テストごとに使い捨てのデータベースを作る（開発用の blog とは分ける）
+      TEST_DATABASE_URL: postgres://blog:blog@db:5432/postgres?sslmode=disable
+      TEST_APP_DATABASE_URL: postgres://blog_api:blog_api@db:5432/postgres?sslmode=disable
+    env_file:
+      - path: ../backend/.env
+        required: false
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ../backend:/app
+      - go-cache:/cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 本番相当: Cloud Run と同じイメージ（distroless）をそのまま動かす
+  api-prod:
+    profiles: ["prod"]
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
+      target: runtime
+    environment:
+      <<: *backend-env
+      # イメージは本番と同じ。APP_ENV は development にする（production では、ローカル用の
+      # Turnstile のテスト用キーなどを拒否して起動しないため。その確認は config のテストで行う）
+      APP_ENV: development
+    env_file:
+      - path: ../backend/.env
+        required: false
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Next.js の開発サーバー（http://localhost:3000）。Go は compose のネットワークで http://api:8080 を呼ぶ
+  web:
+    build:
+      context: ./frontend
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ../frontend:/app
+      - web-node-modules:/app/node_modules
+      - web-cache:/cache
+      # Go と同じ HMAC のテストベクタを読む（/app/../backend/testdata = /backend/testdata）
+      - ../backend/testdata:/backend/testdata:ro
+    environment:
+      API_BASE_URL: http://api:8080
+      # ファイルの変更を確実に検知する（Docker Desktop / WSL のマウントでは通知が届かないことがある）
+      WATCHPACK_POLLING: "true"
+    env_file:
+      - path: ../frontend/.env.local
+        required: false
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
+  # 本番相当の Next.js（http://localhost:8787）。OpenNext でビルドし、workerd（Cloudflare Workers と同じ実行環境）で動かす。
+  # Go は本番と同じイメージの api-prod を呼ぶ。秘密の値は frontend/.dev.vars（.dev.vars.example を参照）
+  web-preview:
+    profiles: ["prod"]
+    build:
+      context: ./frontend
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ../frontend:/app
+      - web-node-modules:/app/node_modules
+      - web-cache:/cache
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+    env_file:
+      # NEXT_PUBLIC_ の値はビルド時に埋め込まれる
+      - path: ../frontend/.env.local
+        required: false
+    command:
+      - sh
+      - -c
+      - >-
+        [ -f node_modules/.package-lock.json ] || npm ci;
+        npm run build:worker && exec npx opennextjs-cloudflare preview --ip 0.0.0.0 --port 8787
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      - api-prod
+
+  # E2E の前準備: ローカル用の管理者とサンプル記事を作る（cmd/devseed。管理者の認証コードの使用記録とログインの失敗記録も消す）
+  e2e-seed:
+    profiles: ["e2e"]
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    environment:
+      <<: *backend-env
+      APP_ENV: development
+    env_file:
+      - path: ../backend/.env
+        required: false
+    volumes:
+      - ../backend:/app
+      - go-cache:/cache
+    command: ["go", "run", "./cmd/devseed", "-posts"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # E2E（Playwright）: docker compose --profile e2e run --rm e2e
+  # web と同じネットワークから http://localhost:3000 を開く。@playwright/test とイメージのバージョンはそろえる
+  e2e:
+    profiles: ["e2e"]
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    network_mode: "service:web"
+    ipc: host
+    environment:
+      HOME: /tmp
+      CI: "${CI:-}"
+      E2E_BASE_URL: http://localhost:3000
+    env_file:
+      # ログインに使う管理者（SEED_ADMIN_EMAIL・SEED_ADMIN_PASSWORD・SEED_ADMIN_TOTP_SECRET）
+      - path: ../backend/.env
+        required: false
+    volumes:
+      - ../frontend:/app
+      - web-node-modules:/app/node_modules
+    command: ["npx", "playwright", "test"]
+    depends_on:
+      web:
+        condition: service_started
+      e2e-seed:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
+  go-cache:
+  web-node-modules:
+  web-cache:

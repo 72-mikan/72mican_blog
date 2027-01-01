@@ -1,0 +1,6 @@
+# Docker Compose の入口。サービスの定義・Dockerfile は docker/ にまとめてある（docker/README.md）。
+# リポジトリのルートで docker compose up -d などをそのまま実行できるよう、ここから読み込む。
+name: 72mican_blog
+
+include:
+  - docker/compose.yaml

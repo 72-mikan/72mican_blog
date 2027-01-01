@@ -1,0 +1,7 @@
+# opennextjs-cloudflare preview（workerd）用の秘密の値。コピーして .dev.vars を作る（Git に入れない）:
+#   cp .dev.vars.example .dev.vars
+# compose の web-preview は本番と同じイメージの Go（api-prod）を呼ぶ
+API_BASE_URL=http://api-prod:8080
+# backend/.env の API_HMAC_SECRETS の先頭の値と同じにする
+API_HMAC_SECRET=0000000000000000000000000000000000000000000000000000000000000000
+CRON_SECRET=0000000000000000000000000000000000000000000000000000000000000000

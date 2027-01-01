@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.apicall_session
+tmp/
+bruno/
+postman/
+*.test
+*.out
